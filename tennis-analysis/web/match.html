@@ -140,6 +140,25 @@ th:first-child, td:first-child { white-space: normal; min-width: 6.5em; }
 .legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
 .chip { border: 1px solid var(--line); background: var(--sunk); color: var(--ink); border-radius: 8px; padding: 3px 10px; font: 500 13px var(--f-body); cursor: pointer; }
 .tips { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+/* shots & rallies; shot-type colours sit on the green court plan in both themes, and each type also has its own shape */
+:root { --sFH: #f2c230; --sBH: #ff5fa8; --sVO: #2fc4d6; --sSV: #b89cff; --sOH: #ff7d2e; }
+.skey { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+.skey span { display: inline-flex; align-items: center; gap: 5px; }
+.skey svg { width: 14px; height: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+.tile small { color: var(--muted); font-size: 12.5px; }
+.tile b { font: 500 22px var(--f-num); font-variant-numeric: tabular-nums; }
+.tile b span { font: 500 13px var(--f-body); color: var(--muted); margin-left: 3px; }
+.dist { display: grid; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.dist .dr { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 2.5em; gap: 8px; align-items: center; font-size: 13px; }
+.dist .dr i { display: block; height: 12px; border-radius: 0 4px 4px 0; background: var(--court); min-width: 2px; }
+.dist .dr span:last-child { text-align: right; font-family: var(--f-num); }
+.rlist { display: grid; gap: 6px; max-height: 340px; overflow-y: auto; }
+.ritem { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 13.5px; }
+.ritem .seq { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.ritem .seq i { font-style: normal; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--sunk); border-left: 3px solid; }
+.ritem small { color: var(--muted); font-family: var(--f-num); font-size: 12px; }
 footer.small { font-size: 12.5px; color: var(--muted); }
 footer.small a { color: var(--court); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -148,7 +167,7 @@ footer.small a { color: var(--court); }
 <header class="hero">
   <div class="wrap">
     <h1>테니스 경기 분석기</h1>
-    <p>고정된 카메라로 찍은 경기 영상에서 선수들의 위치를 추적해 코트 위 이동 경로, 히트맵, 이동 거리와 속도를 보여 줍니다. 영상은 이 기기 안에서만 분석됩니다.</p>
+    <p>고정된 카메라로 찍은 경기 영상에서 선수들을 추적해 이동 경로와 히트맵, 샷 종류와 랠리, 반응과 리커버리 같은 움직임의 질을 보여 줍니다. 영상은 이 기기 안에서만 분석됩니다.</p>
   </div>
 </header>
 
@@ -259,6 +278,36 @@ footer.small a { color: var(--court); }
     </div>
   </section>
 
+  <section aria-labelledby="s5" id="shots-sec" hidden>
+    <h2 id="s5">샷과 랠리</h2>
+    <p class="sub">공은 아직 추적하지 않아서, 손목이 몸통보다 빠르게 휘두른 순간을 샷으로 잡고 양쪽 선수가 번갈아 치는 순서에 맞춰 걸러 냅니다. 놓치거나 잘못 잡은 샷이 있으면 감도를 바꿔 보세요.</p>
+    <div class="panel">
+      <div class="opts" id="hands"></div>
+      <div class="field">
+        <label for="thr">샷 감도 <span class="num" id="thr-v"></span></label>
+        <div class="row" style="flex-wrap:nowrap"><span class="note">적게</span><input id="thr" type="range" min="1.2" max="3.6" step="0.1" value="2.0" style="flex:1;accent-color:var(--court);direction:rtl"><span class="note">많이</span></div>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table id="shot-tbl"></table></div>
+    <h2>타점 지도</h2>
+    <p class="sub">샷을 친 위치입니다. 점을 누르면 그 장면으로 이동합니다.</p>
+    <div class="skey" id="skey"></div>
+    <div class="heats" id="shotmaps"></div>
+    <h2>랠리</h2>
+    <div class="tiles" id="rally-tiles"></div>
+    <div class="dist" id="rally-dist"></div>
+    <div class="rlist" id="rally-list"></div>
+    <h2>움직임의 질</h2>
+    <p class="sub">상대가 공을 친 순간을 기준으로, 얼마나 빨리 움직이기 시작했는지와 친 뒤 코트 가운데로 얼마나 돌아왔는지를 봅니다.</p>
+    <div class="tbl-wrap"><table id="move-tbl"></table></div>
+    <ul class="tips" id="move-notes">
+      <li><b>반응 시간</b>: 상대가 친 뒤 초속 1.5m 이상으로 움직이기 시작할 때까지. 프로 선수는 대개 0.3~0.5초입니다.</li>
+      <li><b>리커버리</b>: 내가 친 뒤 상대가 다시 칠 때까지 가운데(복식은 내 쪽 절반의 가운데)로 돌아온 정도.</li>
+      <li><b>스플릿 스텝</b>(실험적): 상대가 치는 순간 전후로 두 발이 살짝 뜬 횟수. 선수가 작게 보이면 재지 않습니다.</li>
+      <li><b>체력 추이</b>: 앞쪽 1/3 랠리와 마지막 1/3 랠리의 평균 최고 속도 비교.</li>
+    </ul>
+  </section>
+
   <section aria-labelledby="shoot-h">
     <h2 id="shoot-h">잘 찍는 법</h2>
     <ul class="tips">
@@ -267,7 +316,7 @@ footer.small a { color: var(--court); }
       <li>코트 네 모서리가 화면 안에 들어와야 합니다. 옆이나 대각선 각도도 괜찮아요.</li>
       <li>엔드를 바꾸면 선수 이름표가 반대로 붙습니다. 분석 구간을 엔드 체인지 전후로 나눠 주세요.</li>
     </ul>
-    <footer class="small">카메라 한 대로 위치를 추정하므로 50cm 안팎의 오차가 있을 수 있습니다. 공은 아직 추적하지 않습니다. 스윙 자세는 <a href="https://claude.ai/artifact/3hSYwqJJAhd52x6NTy9Ca2" target="_blank" rel="noopener">테니스 스윙 분석기</a>에서 볼 수 있어요.</footer>
+    <footer class="small">카메라 한 대로 위치를 추정하므로 50cm 안팎의 오차가 있을 수 있습니다. 공은 아직 추적하지 않아 샷은 손목 움직임으로 추정합니다. 스윙 자세는 <a href="https://claude.ai/artifact/3hSYwqJJAhd52x6NTy9Ca2" target="_blank" rel="noopener">테니스 스윙 분석기</a>에서 볼 수 있어요.</footer>
   </section>
 </main>
 
@@ -774,6 +823,7 @@ function finishTrack(t, samples) {
   t.x = smooth(mx, 3); t.y = smooth(my, 3);
   // speed and distance use a heavier smoothing: far-court positions jitter by tens of cm per frame
   const sx = smooth(mx, 5), sy = smooth(my, 5), h = 2;
+  t.sx = sx; t.sy = sy;
   const sp = new Float64Array(n).fill(NaN);
   for (let i = h; i < n - h; i++) {
     const dt = samples[i + h].t - samples[i - h].t;
@@ -798,6 +848,271 @@ function finishTrack(t, samples) {
   t.stats = { dist, top, depth: cnt ? depthSum / cnt : NaN, zone: zone.map(z => cnt ? z / cnt : 0), deuce: cnt ? deuce / cnt : NaN, netVisits, sprints, seen: cnt / Math.max(1, n) };
 }
 
+// ---------- shots, rallies, movement quality ----------
+// No ball tracking yet: a shot is a peak of wrist speed relative to the hips (so running does not count),
+// then the sequence is cleaned up by the rule that the two sides of the net hit in turn.
+const KINDS = {
+  FH: { name: "포핸드", color: "--sFH", shape: "circle" },
+  BH: { name: "백핸드", color: "--sBH", shape: "square" },
+  VO: { name: "발리", color: "--sVO", shape: "triangle" },
+  SV: { name: "서브", color: "--sSV", shape: "diamond" },
+  OH: { name: "스매시", color: "--sOH", shape: "star" },
+};
+const KORDER = ["FH", "BH", "VO", "SV", "OH"];
+const SHOT = { minGap: 0.55, maxGap: 3.2, peakWin: 3 };   // seconds between turns; peak window in samples
+S.thr = 2.0; S.hands = {}; S.play = null; S.stopAt = null;
+const midPt = (kp, a, b) => [(kp[a * 2] + kp[b * 2]) / 2, (kp[a * 2 + 1] + kp[b * 2 + 1]) / 2];
+const bodyPx = kp => { const s = midPt(kp, 11, 12), a = midPt(kp, 27, 28); return Math.hypot(s[0] - a[0], s[1] - a[1]) * 1.25; };
+const median = a => { const w = a.filter(Number.isFinite).sort((p, q) => p - q); return w.length ? w[w.length >> 1] : NaN; };
+const mean = a => { const w = a.filter(Number.isFinite); return w.length ? w.reduce((p, q) => p + q, 0) / w.length : NaN; };
+
+function kinematics(tr, samples) {
+  const n = samples.length;
+  tr.bp = tr.raw.map(p => p ? bodyPx(p.kp) : NaN);
+  tr.bpMed = median(tr.bp);
+  const v = new Array(n).fill(NaN);
+  tr.fastWrist = new Int8Array(n);
+  for (let i = 1; i < n; i++) {
+    const p = tr.raw[i], q = tr.raw[i - 1], dt = samples[i].t - samples[i - 1].t;
+    if (!p || !q || !(dt > 0) || dt > 3 / SR) continue;
+    const hp = midPt(p.kp, 23, 24), hq = midPt(q.kp, 23, 24), b = Math.max(tr.bp[i], 0.7 * tr.bpMed);
+    let best = 0;
+    for (const j of [15, 16]) {
+      const s = Math.hypot((p.kp[j * 2] - hp[0]) - (q.kp[j * 2] - hq[0]), (p.kp[j * 2 + 1] - hp[1]) - (q.kp[j * 2 + 1] - hq[1])) / b / dt;
+      if (s > best) { best = s; tr.fastWrist[i] = j; }
+    }
+    v[i] = best;       // body heights per second
+  }
+  tr.wv = v.map((x, i) => median([v[i - 1], x, v[i + 1]]));
+  tr.cands = [];
+  for (let i = 0; i < n; i++) {
+    const x = tr.wv[i]; if (!(x >= 1)) continue;
+    let peak = true;
+    for (let j = Math.max(0, i - SHOT.peakWin); j <= Math.min(n - 1, i + SHOT.peakWin); j++) if (j !== i && (tr.wv[j] > x || (tr.wv[j] === x && j < i))) peak = false;
+    if (peak) tr.cands.push({ i, t: samples[i].t, v: x });
+  }
+  // split-step signal: how far the foot sits above where the smoothed track says the ground is (image px / body px)
+  tr.hop = tr.raw.map((p, i) => {
+    if (!p || !Number.isFinite(tr.sx[i])) return NaN;
+    return (toImg([tr.sx[i], tr.sy[i]])[1] - p.foot[1]) / Math.max(tr.bp[i], 0.7 * tr.bpMed);
+  });
+}
+
+// pick the set of peaks with the best total score where, inside a rally, the sides alternate at least minGap apart
+function selectShots(thr) {
+  const C = [];
+  S.tracks.forEach((tr, k) => { for (const c of tr.cands) if (c.v >= thr) C.push({ ...c, k, side: tr.side }); });
+  C.sort((a, b) => a.t - b.t);
+  const f = new Float64Array(C.length), prev = new Int32Array(C.length).fill(-1);
+  let ptr = 0, oldVal = 0, oldIdx = -1;
+  for (let c = 0; c < C.length; c++) {
+    while (ptr < c && C[c].t - C[ptr].t > SHOT.maxGap) { if (f[ptr] > oldVal) { oldVal = f[ptr]; oldIdx = ptr; } ptr++; }
+    let base = oldVal, from = oldIdx;
+    for (let p = ptr; p < c; p++) if (C[p].side !== C[c].side && C[c].t - C[p].t >= SHOT.minGap && f[p] > base) { base = f[p]; from = p; }
+    f[c] = C[c].v - thr + base; prev[c] = from;
+  }
+  let end = -1, bv = 0;
+  for (let c = 0; c < C.length; c++) if (f[c] > bv) { bv = f[c]; end = c; }
+  const out = [];
+  for (let c = end; c >= 0; c = prev[c]) out.push(C[c]);
+  return out.reverse();
+}
+function domHand(tr) { const h = S.hands[tr.name] || "auto"; return h === "auto" ? tr.autoHand : h; }
+function shotKind(tr, i, first) {
+  let p = tr.raw[i];
+  for (const d of [-1, 1, -2]) if (!p) p = tr.raw[i + d];
+  if (!p) return "FH";
+  const R = domHand(tr) === "R", w = R ? 16 : 15, ds = R ? 12 : 11, os = R ? 11 : 12;
+  const b = Number.isFinite(tr.bp[i]) ? Math.max(tr.bp[i], 0.7 * tr.bpMed) : tr.bpMed;
+  let over = false;   // racket hand clearly above the head around contact
+  for (let j = i - 2; j <= i + 1; j++) { const q = tr.raw[j]; if (q && q.kp[w * 2 + 1] < q.kp[1] - 0.08 * b) over = true; }
+  const depth = tr.side === 0 ? tr.y[i] : CL - tr.y[i];
+  if (over) return first && depth < 1.2 ? "SV" : "OH";
+  if (depth >= NET - SVC + 1.0) return "VO";
+  let side = 0;
+  for (let j = i - 1; j <= i; j++) {
+    const q = tr.raw[j]; if (!q) continue;
+    const sh = midPt(q.kp, 11, 12), ax = q.kp[ds * 2] - q.kp[os * 2], ay = q.kp[ds * 2 + 1] - q.kp[os * 2 + 1];
+    side += ((q.kp[w * 2] - sh[0]) * ax + (q.kp[w * 2 + 1] - sh[1]) * ay) / Math.max(1, ax * ax + ay * ay);
+  }
+  return side >= 0 ? "FH" : "BH";
+}
+
+function analyzePlay() {
+  const T = S.tracks, smp = S.samples;
+  for (const tr of T) {   // racket hand guess: which wrist is faster at the strong peaks
+    let r = 0, l = 0;
+    for (const c of tr.cands) if (c.v >= S.thr) { if (tr.fastWrist[c.i] === 16) r++; else if (tr.fastWrist[c.i] === 15) l++; }
+    tr.autoHand = l > r * 1.5 && l >= 3 ? "L" : "R";
+  }
+  const picked = selectShots(S.thr);
+  // rallies: runs of shots with gaps up to maxGap
+  let rallies = [], cur = null;
+  for (const c of picked) {
+    if (!cur || c.t - cur.shots[cur.shots.length - 1].t > SHOT.maxGap) { cur = { shots: [] }; rallies.push(cur); }
+    cur.shots.push(c);
+  }
+  for (const r of rallies) r.shots.forEach((s, n) => {
+    const tr = T[s.k];
+    s.kind = shotKind(tr, s.i, n === 0);
+    s.pos = [tr.x[s.i], tr.y[s.i]];
+    s.depth = tr.side === 0 ? tr.y[s.i] : CL - tr.y[s.i];
+  });
+  // a lone swing that is not a serve is most likely a practice swing or a stray peak
+  rallies = rallies.filter(r => r.shots.length > 1 || r.shots[0].kind === "SV");
+  const t0 = smp[0].t, t1 = smp[smp.length - 1].t;
+  rallies.forEach((r, n) => {
+    r.n = n + 1;
+    r.start = Math.max(t0, r.shots[0].t - 0.8); r.end = Math.min(t1, r.shots[r.shots.length - 1].t + 1.2);
+    r.shots.forEach(s => { s.rally = r; });
+  });
+  S.play = { rallies, shots: rallies.flatMap(r => r.shots) };
+  movementQuality();
+  renderHands(); renderShotTable(); renderShotMaps(); renderRallies(); renderMove();
+  lastIdx = -2;
+}
+
+function movementQuality() {
+  const T = S.tracks, smp = S.samples, n = smp.length, { rallies } = S.play;
+  const at = t => { const i = sampleAt(t); return i < 0 ? Math.max(0, Math.min(n - 1, Math.round((t - smp[0].t) * SR))) : i; };
+  T.forEach(tr => {
+    tr.mq = { react: [], center: [], recov: [], split: 0, splitN: 0, splitT: [], fatigue: null };
+    let xs = tr.x.filter(Number.isFinite), mx = mean(Array.from(xs));
+    tr.mq.xc = S.mtype === "doubles" ? (mx < CW / 2 ? CW / 4 : CW * 3 / 4) : CW / 2;
+    tr.mq.canSplit = tr.bpMed >= 110;
+  });
+  for (const r of rallies) r.shots.forEach((s, m) => {
+    const H = T[s.k], next = r.shots[m + 1];
+    // recovery of the hitter by the time the opponent hits back
+    if (next && T[next.k].side !== H.side) {
+      const xc = H.mq.xc, dHit = Math.abs(H.x[s.i] - xc), dNext = Math.abs(H.x[next.i] - xc);
+      if (Number.isFinite(dHit) && Number.isFinite(dNext)) {
+        H.mq.center.push(dNext);
+        if (dHit > 0.8) H.mq.recov.push(Math.max(-0.5, Math.min(1, (dHit - dNext) / dHit)));
+      }
+    }
+    // reaction and split step of everyone on the other side
+    for (const O of T) {
+      if (O.side === H.side) continue;
+      const v0 = O.speed[s.i];
+      if (Number.isFinite(v0) && v0 < 1.2) {
+        for (let j = s.i + 1; j < Math.min(n - 1, s.i + 1.2 * SR); j++) if (O.speed[j] >= 1.5 && O.speed[j + 1] >= 1.5) { O.mq.react.push(smp[j].t - s.t); break; }
+      }
+      if (O.mq.canSplit) {
+        let best = 0, bt = 0, seen = 0;
+        for (let j = at(s.t - 0.5); j <= at(s.t + 0.25); j++) {
+          if (!Number.isFinite(O.hop[j])) continue; seen++;
+          if (O.hop[j] > best && !(O.speed[j] > 2.5)) { best = O.hop[j]; bt = smp[j].t - s.t; }
+        }
+        if (seen >= 4) { O.mq.splitN++; if (best >= 0.035) { O.mq.split++; O.mq.splitT.push(bt); } }
+      }
+    }
+  });
+  // fatigue: top speed per rally, first third vs last third
+  if (rallies.length >= 6) T.forEach(tr => {
+    const tops = rallies.map(r => { let m = 0; for (let i = at(r.start); i <= at(r.end); i++) if (tr.speed[i] > m) m = tr.speed[i]; return m || NaN; });
+    const k = Math.floor(rallies.length / 3);
+    tr.mq.fatigue = [mean(tops.slice(0, k)), mean(tops.slice(-k))];
+  });
+}
+
+const shapeSvg = (shape, color) => {
+  const p = { circle: `<circle cx="7" cy="7" r="5.5"/>`, square: `<rect x="2" y="2" width="10" height="10" rx="1.5"/>`, triangle: `<path d="M7 1.5 L12.8 12 H1.2 Z"/>`, diamond: `<path d="M7 1 L13 7 L7 13 L1 7 Z"/>`, star: `<path d="M7 .8 L8.8 5 L13.3 5.3 L9.8 8.2 L11 12.8 L7 10.3 L3 12.8 L4.2 8.2 L.7 5.3 L5.2 5 Z"/>` }[shape];
+  return `<svg viewBox="0 0 14 14" aria-hidden="true"><g fill="var(${color})" stroke="rgba(0,0,0,.55)" stroke-width="1">${p}</g></svg>`;
+};
+function drawMark(c, shape, x, y, r, fill) {
+  c.beginPath();
+  if (shape === "circle") c.arc(x, y, r, 0, 7);
+  else if (shape === "square") c.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7);
+  else if (shape === "triangle") { c.moveTo(x, y - r * 1.1); c.lineTo(x + r, y + r * .8); c.lineTo(x - r, y + r * .8); c.closePath(); }
+  else if (shape === "diamond") { c.moveTo(x, y - r * 1.15); c.lineTo(x + r * 1.15, y); c.lineTo(x, y + r * 1.15); c.lineTo(x - r * 1.15, y); c.closePath(); }
+  else for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.25; k ? c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  c.fillStyle = fill; c.fill(); c.strokeStyle = "rgba(0,0,0,.6)"; c.lineWidth = Math.max(1, r / 4); c.stroke();
+}
+const dot = color => `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(${color});margin-right:6px"></span>`;
+
+function renderHands() {
+  $("#hands").innerHTML = S.tracks.map((tr, k) => {
+    const h = S.hands[tr.name] || "auto";
+    const b = (v, t) => `<button type="button" data-v="${v}" aria-pressed="${h === v}">${t}</button>`;
+    return `<div class="field"><span class="lab" id="hand-l${k}">선수 ${tr.name} 라켓 손</span><div class="seg" role="group" aria-labelledby="hand-l${k}" data-name="${tr.name}">${b("auto", `자동(${tr.autoHand === "L" ? "왼손" : "오른손"})`)}${b("R", "오른손")}${b("L", "왼손")}</div></div>`;
+  }).join("");
+}
+$("#hands").addEventListener("click", e => {
+  const b = e.target.closest("button"), g = e.target.closest(".seg"); if (!b || !g) return;
+  S.hands[g.dataset.name] = b.dataset.v; analyzePlay();
+});
+$("#thr").addEventListener("input", e => { S.thr = +e.target.value; $("#thr-v").textContent = `기준 ${S.thr.toFixed(1)}`; if (S.play) analyzePlay(); });
+
+function renderShotTable() {
+  const T = S.tracks, sh = S.play.shots;
+  const of = k => sh.filter(s => s.k === k);
+  const depthTxt = d => !Number.isFinite(d) ? "–" : d < 0 ? `${f1(-d)} m<small>베이스라인 뒤</small>` : `${f1(d)} m<small>베이스라인 안</small>`;
+  const rows = [
+    ["샷 수", k => `${of(k).length}번`],
+    ...KORDER.map(K => [`${shapeSvg(KINDS[K].shape, KINDS[K].color).replace("<svg", `<svg style="width:12px;height:12px;margin-right:5px;vertical-align:-1px"`)}${KINDS[K].name}`, k => { const a = of(k), c = a.filter(s => s.kind === K).length; return c ? `${c}번<small>${Math.round(c / a.length * 100)}%</small>` : "–"; }]),
+    ["평균 타점 위치", k => depthTxt(mean(of(k).map(s => s.depth)))],
+    ["베이스라인 안에서 친 비율", k => { const a = of(k).filter(s => Number.isFinite(s.depth)); return a.length ? `${Math.round(a.filter(s => s.depth >= 0).length / a.length * 100)}%` : "–"; }],
+  ];
+  $("#shot-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}선수 ${t.name}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([h, f]) => `<tr><td>${h}</td>${T.map((t, k) => `<td class="n">${f(k)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("#skey").innerHTML = KORDER.map(K => `<span>${shapeSvg(KINDS[K].shape, KINDS[K].color)}${KINDS[K].name}</span>`).join("");
+}
+function renderShotMaps() {
+  const box = $("#shotmaps");
+  box.innerHTML = S.tracks.map((t, k) => `<div class="heat"><canvas id="sm-${k}" aria-label="선수 ${t.name} 타점 지도" style="cursor:pointer"></canvas><b>${dot(t.color)}선수 ${t.name}</b></div>`).join("");
+  requestAnimationFrame(() => S.tracks.forEach((t, k) => drawShotMap($(`#sm-${k}`), k)));
+  S.tracks.forEach((t, k) => $(`#sm-${k}`).addEventListener("click", e => {
+    const cv = e.currentTarget, r = cv.getBoundingClientRect(), dpr = cv.width / r.width;
+    const mx = (e.clientX - r.left) * dpr, my = (e.clientY - r.top) * dpr;
+    let best = null, bd = 18 * dpr;
+    for (const h of cv._hits || []) { const d = Math.hypot(h.x - mx, h.y - my); if (d < bd) { bd = d; best = h; } }
+    if (best) { video.currentTime = Math.max(0, best.t - 0.6); $("#stage").scrollIntoView({ behavior: "smooth", block: "center" }); }
+  }));
+}
+function drawShotMap(cv, k) {
+  const r = drawPlan(cv); if (!r) return;
+  const { c, X, dpr } = r; cv._hits = [];
+  for (const s of S.play.shots) {
+    if (s.k !== k || !Number.isFinite(s.pos[0])) continue;
+    const [x, y] = X.P(s.pos);
+    drawMark(c, KINDS[s.kind].shape, x, y, 4.5 * dpr, css(KINDS[s.kind].color));
+    cv._hits.push({ x, y, t: s.t });
+  }
+}
+function renderRallies() {
+  const R = S.play.rallies, lens = R.map(r => r.shots.length);
+  const tile = (k, v, u) => `<div class="tile"><small>${k}</small><b>${v}<span>${u}</span></b></div>`;
+  $("#rally-tiles").innerHTML = R.length
+    ? tile("랠리", R.length, "번") + tile("평균 길이", f1(mean(lens)), "샷") + tile("가장 긴 랠리", Math.max(...lens), "샷") + tile("평균 시간", f1(mean(R.map(r => r.end - r.start))), "초")
+    : `<p class="note">찾은 랠리가 없어요. 샷 감도를 '많이' 쪽으로 옮겨 보세요.</p>`;
+  const buckets = [["1~3샷", 1, 3], ["4~6샷", 4, 6], ["7~9샷", 7, 9], ["10샷 이상", 10, 1e9]].map(([l, a, b]) => [l, lens.filter(x => x >= a && x <= b).length]);
+  const mxb = Math.max(1, ...buckets.map(b => b[1]));
+  $("#rally-dist").hidden = !R.length;
+  $("#rally-dist").innerHTML = `<span class="note">랠리 길이 분포</span>` + buckets.map(([l, c]) => `<div class="dr"><span>${l}</span><i style="width:${c / mxb * 100}%"></i><span>${c}</span></div>`).join("");
+  $("#rally-list").innerHTML = R.map((r, n) => `<div class="ritem"><button class="chip" type="button" data-r="${n}" aria-label="랠리 ${r.n} 재생">▶ ${r.n}</button>
+    <div class="seq">${r.shots.map(s => `<i style="border-color:var(${S.tracks[s.k].color})">${S.tracks[s.k].name} ${KINDS[s.kind].name}</i>`).join("")}</div>
+    <small>${fmtTime(r.start - S.t0)} · ${r.shots.length}샷</small></div>`).join("");
+}
+$("#rally-list").addEventListener("click", e => {
+  const b = e.target.closest("button[data-r]"); if (!b) return;
+  const r = S.play.rallies[+b.dataset.r];
+  S.stopAt = r.end; video.currentTime = r.start; video.playbackRate = 1; video.play().catch(() => {});
+  $("#stage").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+function renderMove() {
+  const T = S.tracks, sec = v => Number.isFinite(v) ? `${v.toFixed(2)}초` : "–";
+  const rows = [
+    ["반응 시간", t => t.mq.react.length ? `${sec(median(t.mq.react))}<small>${t.mq.react.length}번 측정</small>` : "–"],
+    ["상대가 칠 때 가운데와 거리", t => t.mq.center.length ? `${f1(mean(t.mq.center))} m<small>${t.mq.center.length}번 평균</small>` : "–"],
+    ["리커버리(되돌아온 비율)", t => t.mq.recov.length ? `${Math.round(mean(t.mq.recov) * 100)}%<small>밀려났던 ${t.mq.recov.length}번</small>` : "–"],
+    ["스플릿 스텝", t => !t.mq.canSplit ? `–<small>선수가 작게 보여 재지 않음</small>` : t.mq.splitN ? `${t.mq.split} / ${t.mq.splitN}번<small>${t.mq.split ? `평균 상대 타구 ${Math.abs(mean(t.mq.splitT)).toFixed(2)}초 ${mean(t.mq.splitT) < 0 ? "전" : "후"}` : "보이지 않음"}</small>` : "–"],
+    ["체력 추이(랠리 최고 속도)", t => t.mq.fatigue ? `${f1(t.mq.fatigue[0])} → ${f1(t.mq.fatigue[1])} m/s<small>${t.mq.fatigue[1] >= t.mq.fatigue[0] ? "+" : ""}${Math.round((t.mq.fatigue[1] / t.mq.fatigue[0] - 1) * 100)}%</small>` : `–<small>랠리 6번 이상 필요</small>`],
+  ];
+  $("#move-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}선수 ${t.name}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([h, f]) => `<tr><td>${h}</td>${T.map(t => `<td class="n">${f(t)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+
 // ---------- results ----------
 function layoutStage() {
   const st = $("#stage");
@@ -811,6 +1126,10 @@ function showResults(delegate, span) {
   $("#res-sub").textContent = `${fmtTime(span)} 구간 분석 · 선수 인식률 ${seen} · ${delegate === "GPU" ? "GPU 가속" : "CPU 처리"}. 선수 A는 ①② 베이스라인 쪽, B는 반대쪽 선수입니다.`;
   setProgress("분석 완료", 1, `${S.samples.length}개 장면`);
   renderStats(); renderHeats(); renderLegend();
+  $("#shots-sec").hidden = false;
+  for (const tr of S.tracks) kinematics(tr, S.samples);
+  $("#thr").value = S.thr; $("#thr-v").textContent = `기준 ${S.thr.toFixed(1)}`;
+  analyzePlay();
   seek(S.t0).then(() => renderAt(S.t0));
   $("#res-sec").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -928,7 +1247,8 @@ function renderAt(t) {
       octx.stroke(); octx.globalAlpha = 1;
     }
     const p = i >= 0 ? tr.raw[i] : null;
-    if (p) drawPerson(octx, p, col, tr.name);
+    const hit = i >= 0 && S.play ? S.play.shots.find(s => s.k === k && S.samples[i].t >= s.t - 0.1 && S.samples[i].t <= s.t + 0.8) : null;
+    if (p) drawPerson(octx, p, col, hit ? `${tr.name} · ${KINDS[hit.kind].name}` : tr.name);
     const v = i >= 0 ? tr.speed[i] : NaN;
     const lv = $(`#lv-${k}`); if (lv) lv.textContent = Number.isFinite(v) ? `${v.toFixed(1)} m/s` : "–";
     const lz = $(`#lz-${k}`);
@@ -968,6 +1288,11 @@ function drawSpeed(t) {
   const span = t1 - t0, tick = span > 600 ? 120 : span > 240 ? 60 : span > 90 ? 30 : span > 30 ? 10 : 5;
   c.textAlign = "center"; c.textBaseline = "alphabetic";
   for (let k = 0; k <= span; k += tick) c.fillText(fmtTime(k), x(t0 + k), h - 4);
+  if (S.play) {   // rallies as bands, shots as ticks under the axis
+    c.fillStyle = css("--grid");
+    for (const r of S.play.rallies) c.fillRect(x(r.start), T, Math.max(1, x(r.end) - x(r.start)), h - T - B);
+    for (const sh of S.play.shots) { c.fillStyle = css(S.tracks[sh.k].color); c.fillRect(x(sh.t) - 1, h - B - 6, 2, 6); }
+  }
   for (const tr of S.tracks) {
     c.strokeStyle = css(tr.color); c.lineWidth = 1.4; c.beginPath(); let pen = false;
     for (let i = 0; i < s.length; i++) { const v = tr.speed[i]; if (!Number.isFinite(v)) { pen = false; continue; } const X = x(s[i].t), Y = y(Math.min(yMax, v)); pen ? c.lineTo(X, Y) : c.moveTo(X, Y); pen = true; }
@@ -982,9 +1307,14 @@ $("#speed").addEventListener("click", e => {
   video.currentTime = s[0].t + frac * (s[s.length - 1].t - s[0].t);
 });
 for (const id of ["#t-skel", "#t-trail", "#t-lines"]) $(id).addEventListener("change", () => { lastIdx = -2; renderAt(video.currentTime); });
-function loop() { if (!S.busy && S.tracks.length) renderAt(video.currentTime); requestAnimationFrame(loop); }
+function loop() {
+  if (S.stopAt != null && video.currentTime >= S.stopAt) { video.pause(); S.stopAt = null; }
+  if (!S.busy && S.tracks.length) renderAt(video.currentTime);
+  requestAnimationFrame(loop);
+}
+video.addEventListener("pause", () => { S.stopAt = null; });   // a manual pause ends the rally replay
 requestAnimationFrame(loop);
-const redraw = () => { lastIdx = -2; if (S.tracks.length && !$("#stats-sec").hidden) { S.tracks.forEach((t, k) => { const cv = $(`#hm-${k}`); if (cv) { cv.width = 0; drawHeat(cv, t); } }); $("#plan").width = 0; $("#speed").width = 0; renderAt(video.currentTime); } };
+const redraw = () => { lastIdx = -2; if (S.tracks.length && !$("#stats-sec").hidden) { S.tracks.forEach((t, k) => { const cv = $(`#hm-${k}`); if (cv) { cv.width = 0; drawHeat(cv, t); } const sm = $(`#sm-${k}`); if (sm && S.play) { sm.width = 0; drawShotMap(sm, k); } }); $("#plan").width = 0; $("#speed").width = 0; renderAt(video.currentTime); } };
 addEventListener("resize", redraw);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
