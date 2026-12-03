@@ -886,6 +886,8 @@ $("#go").addEventListener("click", async () => {
     setProgress("기록 계산 중", 1);
     S.t0 = t0; S.samples = samples;
     S.tracks = buildTracks(samples, S.mtype);
+    const frames = await ballPass(t0, t1);
+    S.ball = ballTracks(frames, samples); S.ballInfo = { frames: frames.length };
     if (!S.tracks.some(t => t.found > 0.1)) throw new Error("코트 위에서 선수를 거의 찾지 못했어요. 코트 모서리를 다시 확인하거나 선수가 더 크게 보이는 영상으로 시도해 주세요.");
     S.t1 = t1; S.delegate = E.delegate; S.noVideo = false; S.recId = null; S.packed = null;
     showResults(E.delegate, t1 - t0);
@@ -945,10 +947,180 @@ async function extract(E, regions, t0, t1) {
   }
   return samples;
 }
+// second pass over the clip for the ball only: it needs every frame, which the pose pass is too slow to see
+async function ballPass(t0, t1) {
+  const frames = []; ballRing = [];
+  if (!("requestVideoFrameCallback" in HTMLVideoElement.prototype)) return frames;
+  video.controls = false;
+  await seek(t0);
+  let ms = 12, last = -1, dt = 1 / 30;
+  await new Promise((resolve, reject) => {
+    let stopped = false;
+    const finish = () => { if (stopped) return; stopped = true; video.pause(); resolve(); };
+    const cb = (now, meta) => {
+      if (stopped) return;
+      const mt = meta.mediaTime, a = performance.now();
+      try { ballFrame(mt, frames); } catch (e) { stopped = true; video.pause(); reject(e); return; }
+      ms = ms * 0.9 + (performance.now() - a) * 0.1;
+      if (last >= 0 && mt > last) dt = dt * 0.9 + Math.min(0.1, mt - last) * 0.1;
+      last = mt;
+      const rate = Math.max(0.1, Math.min(1, dt * 1000 / ms * 0.5));   // faster than real time drops frames
+      if (Math.abs(rate - video.playbackRate) > 0.05) video.playbackRate = rate;
+      setProgress("공 찾는 중", (mt - t0) / (t1 - t0), `${fmtTime(mt - t0)} / ${fmtTime(t1 - t0)} · ${video.playbackRate.toFixed(2)}배속`);
+      if (mt >= t1 - 0.02) return finish();
+      video.requestVideoFrameCallback(cb);
+    };
+    video.addEventListener("ended", finish, { once: true });
+    video.playbackRate = 1;
+    video.requestVideoFrameCallback(cb);
+    video.play().catch(reject);
+  });
+  ballRing = [];
+  return frames;
+}
 function drawLive(people) {
   octx.clearRect(0, 0, S.W, S.Hh);
   drawCourtLines(octx, "rgba(230,245,40,.55)", Math.max(1.5, S.W / 700));
   for (const p of people) drawPerson(octx, p, "#ffffff", "");
+}
+
+// ---------- ball: small moving blobs, linked into smooth flights ----------
+// Every decoded frame is shrunk to ~960px wide; a pixel "moves" when it differs from both the previous
+// and the next frame. Small blobs are kept, those on or right next to a person (racket) are dropped, and
+// the rest are joined where three in a row lie on an even line, then chained and kept if the chain is
+// a long, smooth, mostly straight flight. Sizes below are in 960px-wide pixels.
+const BALL = { w: 960, thr: 25, minArea: 3, maxArea: 300, maxSide: 30, maxBlobs: 80, tol: 3, vmin: 2.5, vmax: 90, minLen: 6, minNet: 30, minStr: 0.7, lift: 15, yellow: 20, dead: 1.5 };
+const ballCanvas = document.createElement("canvas"), ballCtx = ballCanvas.getContext("2d", { willReadFrequently: true });
+let ballRing = [];
+function ballFrame(t, out) {
+  const sc = BALL.w / S.W, w = BALL.w, h = Math.round(S.Hh * sc);
+  if (ballCanvas.width !== w || ballCanvas.height !== h) { ballCanvas.width = w; ballCanvas.height = h; }
+  if (ballRing.length && t <= ballRing[ballRing.length - 1].t + 1e-4) return;   // same frame delivered twice
+  if (ballRing.length && t - ballRing[ballRing.length - 1].t > 0.2) ballRing = [];   // a jump: start over
+  ballCtx.drawImage(video, 0, 0, w, h);
+  ballRing.push({ t, d: ballCtx.getImageData(0, 0, w, h).data });
+  if (ballRing.length > 3) ballRing.shift();
+  if (ballRing.length === 3) out.push({ t: ballRing[1].t, b: ballBlobs(ballRing[0].d, ballRing[1].d, ballRing[2].d, w, h, sc) });
+}
+const ballMask = { m: null, stack: null };
+function ballBlobs(A, B, C, w, h, sc) {
+  const n = w * h;
+  if (!ballMask.m || ballMask.m.length !== n) { ballMask.m = new Uint8Array(n); ballMask.stack = new Int32Array(n); }
+  const m = ballMask.m, st = ballMask.stack, thr = BALL.thr;
+  for (let p = 0, q = 0; p < n; p++, q += 4) {
+    const a = Math.max(Math.abs(B[q] - A[q]), Math.abs(B[q + 1] - A[q + 1]), Math.abs(B[q + 2] - A[q + 2]));
+    if (a <= thr) { m[p] = 0; continue; }
+    const c = Math.max(Math.abs(B[q] - C[q]), Math.abs(B[q + 1] - C[q + 1]), Math.abs(B[q + 2] - C[q + 2]));
+    m[p] = c > thr ? 1 : 0;
+  }
+  const out = [];
+  for (let p0 = 0; p0 < n; p0++) {
+    if (m[p0] !== 1) continue;
+    let sp = 0, area = 0, sx = 0, sy = 0, x0 = w, x1 = 0, y0 = h, y1 = 0, yd = 0, ld = 0;
+    st[sp++] = p0; m[p0] = 2;
+    while (sp) {
+      const p = st[--sp], x = p % w, y = (p - x) / w;
+      // how much more yellow, and how much brighter, than what was there before and after
+      const q = p * 4; yd += (B[q + 1] - B[q + 2]) - ((A[q + 1] - A[q + 2]) + (C[q + 1] - C[q + 2])) / 2;
+      ld += (B[q] + B[q + 1] + B[q + 2] - (A[q] + A[q + 1] + A[q + 2] + C[q] + C[q + 1] + C[q + 2]) / 2) / 3;
+      area++; sx += x; sy += y; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+        const r = yy * w + xx; if (m[r] === 1) { m[r] = 2; st[sp++] = r; }
+      }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (area < BALL.minArea || area > BALL.maxArea || Math.max(bw, bh) > BALL.maxSide || Math.max(bw, bh) > 5 * Math.min(bw, bh)) continue;
+    out.push([Math.round(sx / area / sc * 10) / 10, Math.round(sy / area / sc * 10) / 10, Math.round(yd / area), Math.round(ld / area)]);
+    if (out.length > BALL.maxBlobs) return [];   // the camera moved or the light flickered
+  }
+  return out;
+}
+// frames: [{t, b: [[x, y], ...]}] in video pixels. Returns flights: [[[t, x, y], ...], ...]
+function ballTracks(frames, samples) {
+  if (!frames || frames.length < 5) return [];
+  const sc = BALL.w / S.W, px = v => v / sc;
+  const dts = []; for (let i = 1; i < frames.length; i++) dts.push(frames[i].t - frames[i - 1].t);
+  const fdt = median(dts) || 1 / 30;
+  // drop blobs on a person or within racket reach of a wrist
+  const P = frames.map(f => {
+    const i = sampleAt(f.t), ppl = i >= 0 ? samples[i].people : [];
+    const zones = ppl.map(p => {
+      const b = bodyPx(p.kp); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let j = 0; j < NJ; j++) { const x = p.kp[j * 2], y = p.kp[j * 2 + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const m = 0.12 * b;
+      return { x0: x0 - m, x1: x1 + m, y0: y0 - m, y1: y1 + m, w: [[p.kp[30], p.kp[31]], [p.kp[32], p.kp[33]]], r: 0.45 * b };
+    });
+    return f.b.filter(([x, y]) => !zones.some(z => (x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1) || z.w.some(q => Math.hypot(x - q[0], y - q[1]) < z.r)));
+  });
+  // points that sit on an evenly spaced line with a neighbour before and after
+  const good = P.map(() => new Set());
+  for (let i = 1; i < P.length - 1; i++) {
+    const ta = frames[i - 1].t, tb = frames[i].t, tc = frames[i + 1].t;
+    if (tb - ta > 3.5 * fdt || tc - tb > 3.5 * fdt) continue;
+    const k = (tc - tb) / (tb - ta);
+    P[i].forEach((b, bi) => P[i - 1].forEach((a, ai) => {
+      const v = Math.hypot(b[0] - a[0], b[1] - a[1]) * fdt / (tb - ta);
+      if (v < px(BALL.vmin) || v > px(BALL.vmax)) return;
+      const qx = b[0] + (b[0] - a[0]) * k, qy = b[1] + (b[1] - a[1]) * k;
+      P[i + 1].forEach((c, ci) => { if (Math.hypot(c[0] - qx, c[1] - qy) <= px(BALL.tol) + 0.15 * v) { good[i].add(bi); good[i - 1].add(ai); good[i + 1].add(ci); } });
+    }));
+  }
+  // chain them
+  const act = [], done = [];
+  good.forEach((set, i) => {
+    const t = frames[i].t, pts = [...set].map(j => P[i][j]), used = new Set();
+    act.sort((a, b) => b.length - a.length);
+    for (const tr of act) {
+      const [t1, x1, y1] = tr[tr.length - 1];
+      let vx = 0, vy = 0;
+      if (tr.length >= 2) { const [t0, x0, y0] = tr[tr.length - 2]; vx = (x1 - x0) / (t1 - t0); vy = (y1 - y0) / (t1 - t0); }
+      const g = t - t1, ex = x1 + vx * g, ey = y1 + vy * g;
+      const gate = tr.length >= 2 ? px(6) + 0.35 * Math.hypot(vx, vy) * g : px(60);
+      let best = -1, bd = gate;
+      pts.forEach((p, k) => { if (used.has(k)) return; const d = Math.hypot(p[0] - ex, p[1] - ey); if (d < bd) { bd = d; best = k; } });
+      if (best >= 0) { used.add(best); tr.push([t, ...pts[best]]); }
+    }
+    for (let a = act.length - 1; a >= 0; a--) if (t - act[a][act[a].length - 1][0] > 3.5 * fdt) done.push(...act.splice(a, 1));
+    pts.forEach((p, k) => { if (!used.has(k)) act.push([[t, ...p]]); });
+  });
+  done.push(...act);
+  // keep long, smooth, mostly straight flights (speeds and accelerations per frame, 960px units)
+  return done.filter(tr => {
+    if (tr.length < BALL.minLen) return false;
+    const X = tr.map(p => p[1] * sc), Y = tr.map(p => p[2] * sc), n = tr.length;
+    const net = Math.hypot(X[n - 1] - X[0], Y[n - 1] - Y[0]);
+    let path = 0; const V = [], A = [];
+    for (let k = 1; k < n; k++) {
+      const f = Math.max(1, Math.round((tr[k][0] - tr[k - 1][0]) / fdt));
+      path += Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1]); V.push([(X[k] - X[k - 1]) / f, (Y[k] - Y[k - 1]) / f, f]);
+    }
+    for (let k = 1; k < V.length; k++) { const f = (V[k][2] + V[k - 1][2]) / 2; A.push(Math.hypot(V[k][0] - V[k - 1][0], V[k][1] - V[k - 1][1]) / f); }
+    const ms = median(V.map(v => Math.hypot(v[0], v[1]))), ma = median(A);
+    tr.yd = median(tr.map(p => p[3])); tr.ld = median(tr.map(p => p[4]));   // a ball is yellower or brighter than the court; shadows and rackets are not
+    return net >= BALL.minNet && net / path >= BALL.minStr && ma <= Math.max(2, 0.35 * ms) && (tr.ld >= BALL.lift || (tr.yd >= BALL.yellow && tr.ld >= -5));
+  }).map(tr => { const o = tr.map(p => p.slice(0, 3)); o.yd = tr.yd; o.ld = tr.ld; return o; });
+}
+// was the ball near this player around time t (1), seen somewhere else but not near (-1), not seen (0),
+// or not in play at all (-2)?
+function ballNear(tr, i, t) {
+  if (!S.ball || !S.ball.length) return 0;
+  const p = tr.raw[i]; if (!p) return 0;
+  const b = Math.max(tr.bp[i] || 0, 0.7 * tr.bpMed), spots = [[p.kp[30], p.kp[31]], [p.kp[32], p.kp[33]], midPt(p.kp, 11, 12)];
+  const dist = pt => Math.min(...spots.map(q => Math.hypot(pt[1] - q[0], pt[2] - q[1])));
+  // when the ball is found well in this clip, no flight at all for a while means the ball is dead
+  if (S.ball.length >= 3 && !S.ball.some(fl => fl[0][0] <= t + BALL.dead && fl[fl.length - 1][0] >= t - BALL.dead)) return -2;
+  let seen = false;
+  for (const fl of S.ball) {
+    const s = fl[0], e = fl[fl.length - 1];
+    // the ball leaves the player just after the swing, or arrives just before it, or flies right past
+    if (s[0] - t >= -0.1 && s[0] - t <= 0.35 && dist(s) <= 1.5 * b) return 1;
+    if (t - e[0] >= -0.1 && t - e[0] <= 0.35 && dist(e) <= 1.5 * b) return 1;
+    for (const pt of fl) if (Math.abs(pt[0] - t) <= 0.12 && dist(pt) <= 1.3 * b) return 1;
+    // a flight that is in the air right at t (points on both sides) shows the ball was elsewhere
+    if (s[0] < t - 0.1 && e[0] > t + 0.1) seen = true;
+  }
+  return seen ? -1 : 0;
 }
 
 // ---------- tracking: who is who ----------
@@ -1092,8 +1264,8 @@ function kinematics(tr, samples) {
     let peak = true;
     for (let j = Math.max(0, i - SHOT.peakWin); j <= Math.min(n - 1, i + SHOT.peakWin); j++) if (j !== i && (tr.wv[j] > x || (tr.wv[j] === x && j < i))) peak = false;
     if (!peak || !tr.measurable) continue;
-    const sw = swingShape(tr, samples, i);
-    if (sw >= SHOT.minShape) tr.cands.push({ i, t: samples[i].t, v: x, sw });
+    const sw = swingShape(tr, samples, i), ball = ballNear(tr, i, samples[i].t);
+    if ((sw >= SHOT.minShape && ball !== -2) || ball === 1) tr.cands.push({ i, t: samples[i].t, v: x, sw, ball });
   }
   // split-step signal: how far the foot sits above where the smoothed track says the ground is (image px / body px)
   tr.hop = tr.raw.map((p, i) => {
@@ -1116,7 +1288,9 @@ function selectShots(thr) {
     while (ptr < c && C[c].t - C[ptr].t > SHOT.maxGap) { if (f[ptr] > oldVal) { oldVal = f[ptr]; oldIdx = ptr; } ptr++; }
     let base = oldVal, from = oldIdx;
     for (let p = ptr; p < c; p++) if (ok(p, c) && f[p] > base) { base = f[p]; from = p; }
-    f[c] = C[c].v * Math.min(1.25, 0.6 + 0.5 * C[c].sw) - thr + base; prev[c] = from;   // clearer stroke shape counts for more
+    // clearer stroke shape counts for more; the ball passing the player confirms, the ball seen elsewhere doubts
+    const bw = C[c].ball === 1 ? 1.5 : C[c].ball === -1 ? 0.6 : 1;
+    f[c] = C[c].v * Math.min(1.25, 0.6 + 0.5 * C[c].sw) * bw - thr + base; prev[c] = from;
   }
   let end = -1, bv = 0;
   for (let c = 0; c < C.length; c++) if (f[c] > bv) { bv = f[c]; end = c; }
@@ -1538,6 +1712,7 @@ async function saveHistory() {
     file: S.file ? { name: S.file.name, size: S.file.size } : (S.recFile || { name: "", size: 0 }),
     W: S.W, Hh: S.Hh, duration: S.duration, delegate: S.delegate || "", cfg: cfgOf(), summary: summaryOf(),
     data: S.packed || (S.packed = packSamples(S.samples)),
+    ball: (S.ball || []).map(fl => fl.map(([t, x, y]) => [Math.round(t * 1000) / 1000, Math.round(x), Math.round(y)])),
   };
   S.recId = rec.id; S.recSavedAt = rec.savedAt; S.recFile = rec.file;
   await dbOp("readwrite", st => st.put(rec));
@@ -1578,7 +1753,7 @@ async function loadHistory(id) {
   Object.assign(S, { W: r.W, Hh: r.Hh, duration: r.duration, pts: c.pts, k: c.k, lc: c.lc, cmode: c.cmode, lines: c.lines, mtype: c.mtype, t0: c.t0, t1: c.t1, thr: c.thr, hands: c.hands || {}, labels: c.labels || {}, matchRef: r.matchRef || "", recId: r.id, recSavedAt: r.savedAt, recFile: r.file, delegate: r.delegate, file: null, packed: r.data });
   fitH();
   if (!S.H) { showError("저장된 코트 맞추기 정보가 올바르지 않아요."); return; }
-  S.samples = unpackSamples(r.data);
+  S.samples = unpackSamples(r.data); S.ball = r.ball || null;
   S.tracks = buildTracks(S.samples, S.mtype);
   if (video.getAttribute("src")) { URL.revokeObjectURL(video.src); video.removeAttribute("src"); video.load(); }
   S.noVideo = true; $("#relink").hidden = false;
@@ -1609,7 +1784,8 @@ function layoutStage() {
 function showResults(delegate, span) {
   $("#res-sec").hidden = false; $("#stats-sec").hidden = false;
   const seen = S.tracks.map(t => `${short(t)} ${Math.round(t.stats.seen * 100)}%`).join(", ");
-  $("#res-sub").textContent = `${fmtTime(span)} 구간 분석 · 선수 인식률 ${seen} · ${delegate === "GPU" ? "GPU 가속" : "CPU 처리"}. 선수 A는 ①② 베이스라인 쪽, B는 반대쪽 선수입니다.`;
+  const balls = S.ball ? ` · 공이 날아간 구간 ${S.ball.length}개` : "";
+  $("#res-sub").textContent = `${fmtTime(span)} 구간 분석 · 선수 인식률 ${seen}${balls} · ${delegate === "GPU" ? "GPU 가속" : "CPU 처리"}. 선수 A는 ①② 베이스라인 쪽, B는 반대쪽 선수입니다.`;
   setProgress("분석 완료", 1, `${S.samples.length}개 장면`);
   renderStats(); renderHeats(); renderLegend();
   $("#shots-sec").hidden = false;
@@ -1743,8 +1919,21 @@ function renderAt(t) {
       else lz.textContent = "화면에서 안 보임";
     }
   });
+  if (S.ball && $("#t-trail").checked) drawBall(t);
   drawLivePlan(i);
   drawSpeed(t);
+}
+function drawBall(t) {
+  const r = Math.max(3, S.W / 300);
+  for (const fl of S.ball) {
+    if (fl[0][0] > t || fl[fl.length - 1][0] < t - 0.5) continue;
+    for (const [bt, x, y] of fl) {
+      if (bt > t || bt < t - 0.5) continue;
+      octx.globalAlpha = 1 - (t - bt) / 0.6; octx.fillStyle = css("--ball");
+      octx.beginPath(); octx.arc(x, y, r, 0, 7); octx.fill();
+    }
+  }
+  octx.globalAlpha = 1;
 }
 function drawLivePlan(i) {
   const r = drawPlan($("#plan")); if (!r) return;
