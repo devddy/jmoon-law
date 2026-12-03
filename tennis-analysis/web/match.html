@@ -1,0 +1,991 @@
+<title>테니스 경기 분석기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@500&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: one column; court-blue band on top, a 3-step flow (video → court corners → results), results pair the video with a top-down court. */
+:root {
+  --bg: #f2f4f0;
+  --surface: #ffffff;
+  --sunk: #e8ece6;
+  --ink: #16202b;
+  --muted: #5a6572;
+  --line: #d6dcd3;
+  --court: #2456a4;
+  --court-deep: #1b4384;
+  --court-plan: #2f6b4f;
+  --court-plan-out: #3d7d5e;
+  --on-court: #ffffff;
+  --ball: #a9b800;
+  --warn: #a45f00;
+  --pA: #e0533d;
+  --pA2: #f29a3a;
+  --pB: #2f7fe0;
+  --pB2: #8a5cd6;
+  --grid: rgba(22, 32, 43, .08);
+  --f-display: "Black Han Sans", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --f-num: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1520; --surface: #142030; --sunk: #0f1a28; --ink: #e7ecf1; --muted: #93a1b0; --line: #24344a;
+    --court: #6c9fff; --court-deep: #163463; --court-plan: #1f4a36; --court-plan-out: #275a42; --on-court: #ffffff;
+    --ball: #dcea3a; --warn: #f0a640; --pA: #ff7a62; --pA2: #ffb057; --pB: #6cb0ff; --pB2: #b493f0;
+    --grid: rgba(231, 236, 241, .08); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1520; --surface: #142030; --sunk: #0f1a28; --ink: #e7ecf1; --muted: #93a1b0; --line: #24344a;
+  --court: #6c9fff; --court-deep: #163463; --court-plan: #1f4a36; --court-plan-out: #275a42; --on-court: #ffffff;
+  --ball: #dcea3a; --warn: #f0a640; --pA: #ff7a62; --pA2: #ffb057; --pB: #6cb0ff; --pB2: #b493f0;
+  --grid: rgba(231, 236, 241, .08); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--f-body); }
+.wrap { max-width: 820px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.hero {
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  padding-top: calc(env(safe-area-inset-top, 0px) + 28px);
+  padding-bottom: 52px;
+  background:
+    linear-gradient(var(--on-court), var(--on-court)) 50% 100% / 2px 22px no-repeat,
+    linear-gradient(var(--on-court), var(--on-court)) 0 calc(100% - 22px) / 100% 2px no-repeat,
+    var(--court-deep);
+  color: var(--on-court);
+}
+.hero h1 { font: 400 clamp(30px, 8vw, 44px)/1.1 var(--f-display); margin: 0; text-wrap: balance; }
+.hero p { margin: 8px 0 0; max-width: 36em; opacity: .9; }
+.hero a { color: inherit; }
+main { padding-block: 20px 64px; display: grid; gap: 28px; }
+section { display: grid; gap: 12px; min-width: 0; }
+h2 { font: 700 18px/1.3 var(--f-body); margin: 0; display: flex; align-items: center; gap: 10px; }
+h2 .step { font: 400 15px/1 var(--f-display); width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--court); color: var(--surface); flex: none; }
+.sub { color: var(--muted); font-size: 13.5px; margin: 0; }
+.num { font-family: var(--f-num); font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 16px; min-width: 0; }
+.pick { display: grid; place-items: center; gap: 6px; padding: 22px 12px; border: 2px dashed var(--line); border-radius: 12px; text-align: center; cursor: pointer; background: var(--sunk); }
+.pick:hover, .pick:focus-within { border-color: var(--court); }
+.pick strong { font-size: 16px; }
+.pick span { color: var(--muted); font-size: 13px; word-break: break-all; }
+.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 16px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field > .lab, .field > label { font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .04em; }
+.seg { display: flex; background: var(--sunk); border-radius: 10px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; border: 0; background: transparent; color: var(--ink); font: 500 14px var(--f-body); padding: 8px 6px; border-radius: 8px; cursor: pointer; min-width: 0; }
+.seg button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.15); font-weight: 700; color: var(--court); }
+.range { display: flex; gap: 8px; align-items: center; }
+.range input { width: 100%; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 14px var(--f-num); }
+.btn { appearance: none; border: 0; border-radius: 11px; padding: 13px 18px; font: 700 16px var(--f-body); background: var(--court); color: #fff; cursor: pointer; }
+:root[data-theme="dark"] .btn { color: #0d1520; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn { color: #0d1520; } }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--court); border: 1px solid var(--line); padding: 8px 12px; font-size: 14px; }
+.seg button:focus-visible, .btn:focus-visible, .range input:focus-visible, .chip:focus-visible { outline: 2px solid var(--court); outline-offset: 2px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.note { font-size: 13px; color: var(--muted); margin: 0; }
+.err { border-left: 4px solid var(--warn); background: var(--surface); padding: 12px 14px; border-radius: 8px; font-size: 14px; }
+.progress { display: grid; gap: 8px; }
+.bar { height: 8px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--court); border-radius: inherit; transition: width .2s; }
+.progress .row { justify-content: space-between; font-size: 13.5px; }
+
+/* calibration */
+.calib-wrap { position: relative; border-radius: 12px; overflow: hidden; background: #000; }
+#calib { width: 100%; display: block; touch-action: none; cursor: crosshair; }
+.prompt { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 15px; }
+.prompt .pin { width: 26px; height: 26px; border-radius: 50%; background: var(--ball); color: #16202b; display: inline-grid; place-items: center; font: 400 14px var(--f-display); flex: none; }
+.corner-guide { width: 92px; flex: none; }
+.calib-top { display: flex; gap: 14px; align-items: center; }
+#scrub { width: 100%; accent-color: var(--court); }
+
+/* results */
+.stage { position: relative; margin: 0 auto; background: #000; border-radius: 12px; overflow: hidden; max-width: 100%; }
+.stage video, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage canvas { pointer-events: none; }
+.live { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 14px; align-items: start; }
+#plan { width: 100%; aspect-ratio: 17 / 34; display: block; border-radius: 10px; }
+.liveboard { display: grid; gap: 8px; min-width: 0; }
+.pcard { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.pcard .sw { width: 12px; height: 12px; border-radius: 50%; }
+.pcard b { font-size: 14px; }
+.pcard .v { font: 500 18px var(--f-num); font-variant-numeric: tabular-nums; text-align: right; }
+.pcard small { grid-column: 2 / -1; color: var(--muted); font-size: 12px; }
+@media (max-width: 520px) { .live { grid-template-columns: minmax(0, 150px) minmax(0, 1fr); } }
+.toggles { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13.5px; }
+.toggles label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.toggles input { accent-color: var(--court); width: 17px; height: 17px; }
+.tbl-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th:first-child, td:first-child { text-align: left; color: var(--muted); font-weight: 500; }
+thead th { font-size: 13px; }
+tbody tr:last-child td { border-bottom: 0; }
+td.n { white-space: normal; line-height: 1.35; }
+td.n small { display: block; color: var(--muted); font-size: 12px; }
+th:first-child, td:first-child { white-space: normal; min-width: 6.5em; }
+.zone { display: flex; height: 10px; border-radius: 99px; overflow: hidden; min-width: 120px; background: var(--sunk); }
+.zone i { display: block; height: 100%; }
+.zkey { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.zkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.heats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.heat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 6px; justify-items: center; min-width: 0; }
+.heat canvas { width: 100%; max-width: 190px; aspect-ratio: 17 / 34; display: block; border-radius: 8px; }
+.heat b { font-size: 13.5px; display: flex; gap: 6px; align-items: center; }
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 6px; display: grid; gap: 4px; min-width: 0; }
+.chart canvas { width: 100%; height: 150px; display: block; cursor: pointer; touch-action: pan-y; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+.chip { border: 1px solid var(--line); background: var(--sunk); color: var(--ink); border-radius: 8px; padding: 3px 10px; font: 500 13px var(--f-body); cursor: pointer; }
+.tips { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+footer.small { font-size: 12.5px; color: var(--muted); }
+footer.small a { color: var(--court); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>테니스 경기 분석기</h1>
+    <p>고정된 카메라로 찍은 경기 영상에서 선수들의 위치를 추적해 코트 위 이동 경로, 히트맵, 이동 거리와 속도를 보여 줍니다. 영상은 이 기기 안에서만 분석됩니다.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="s1">
+    <h2 id="s1"><span class="step">1</span>영상 고르기</h2>
+    <div class="panel">
+      <label class="pick" for="file">
+        <input id="file" type="file" accept="video/*">
+        <strong id="pick-title">경기 영상 선택</strong>
+        <span id="pick-sub">카메라를 고정하고 코트 네 모서리가 다 보이게 찍은 영상</span>
+      </label>
+      <div class="opts">
+        <div class="field">
+          <span class="lab" id="type-l">경기 종류</span>
+          <div class="seg" role="group" aria-labelledby="type-l" id="mtype">
+            <button type="button" data-v="singles" aria-pressed="true">단식</button>
+            <button type="button" data-v="doubles" aria-pressed="false">복식</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="lab">분석 구간(초)</span>
+          <div class="range">
+            <input id="t0" type="number" min="0" step="1" value="0" inputmode="numeric" aria-label="시작 초">
+            <span>~</span>
+            <input id="t1" type="number" min="1" step="1" value="" inputmode="numeric" aria-label="끝 초" placeholder="끝">
+          </div>
+        </div>
+      </div>
+      <p class="note">처음 한 번은 분석 엔진과 모델(약 27MB)을 받습니다. 한 번에 최대 20분까지 분석하고, 휴대폰 성능에 따라 영상 길이의 1~3배 정도 걸립니다.</p>
+      <div class="err" id="err" role="alert" hidden></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s2" id="calib-sec" hidden>
+    <h2 id="s2"><span class="step">2</span>코트 맞추기</h2>
+    <p class="sub">코트가 잘 보이는 장면으로 옮긴 뒤, 코트 바깥선의 네 모서리를 순서대로 눌러 주세요. 찍은 점은 끌어서 옮길 수 있고, 노란 선이 실제 코트 선과 겹치면 잘 맞은 거예요.</p>
+    <div class="panel">
+      <div class="opts">
+        <div class="field">
+          <span class="lab" id="lines-l">찍을 선</span>
+          <div class="seg" role="group" aria-labelledby="lines-l" id="lines">
+            <button type="button" data-v="doubles" aria-pressed="true">복식 바깥선</button>
+            <button type="button" data-v="singles" aria-pressed="false">단식 선</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="scrub">장면 고르기 <span class="num" id="scrub-v">0.0초</span></label>
+          <input id="scrub" type="range" min="0" max="1" step="0.1" value="0">
+        </div>
+      </div>
+      <div class="calib-top">
+        <svg class="corner-guide" viewBox="0 0 92 62" aria-hidden="true">
+          <path d="M26 8 L66 8 L86 56 L6 56 Z" fill="var(--court-plan)" stroke="#fff" stroke-width="1.5"></path>
+          <line x1="16" y1="32" x2="76" y2="32" stroke="#fff" stroke-width="1" stroke-dasharray="3 2"></line>
+          <g font-family="Black Han Sans, sans-serif" font-size="11" fill="#16202b">
+            <circle cx="6" cy="56" r="6" fill="var(--ball)"></circle><text x="6" y="60" text-anchor="middle">1</text>
+            <circle cx="86" cy="56" r="6" fill="var(--ball)"></circle><text x="86" y="60" text-anchor="middle">2</text>
+            <circle cx="66" cy="8" r="6" fill="var(--ball)"></circle><text x="66" y="12" text-anchor="middle">3</text>
+            <circle cx="26" cy="8" r="6" fill="var(--ball)"></circle><text x="26" y="12" text-anchor="middle">4</text>
+          </g>
+        </svg>
+        <div class="prompt" id="prompt"><span class="pin">1</span><span>카메라에 가까운 베이스라인의 왼쪽 끝</span></div>
+      </div>
+      <div class="calib-wrap"><canvas id="calib" aria-label="코트 모서리를 찍는 화면"></canvas></div>
+      <div class="row">
+        <button class="btn ghost" type="button" id="undo">마지막 점 지우기</button>
+        <button class="btn ghost" type="button" id="reset">처음부터</button>
+      </div>
+      <button class="btn" type="button" id="go" disabled>분석 시작</button>
+      <div class="progress" id="progress" hidden>
+        <div class="row"><span id="stage-txt">준비 중</span><span id="stage-num" class="num"></span></div>
+        <div class="bar"><i id="bar"></i></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s3" id="res-sec" hidden>
+    <h2 id="s3"><span class="step">3</span>분석 결과</h2>
+    <p class="sub" id="res-sub"></p>
+    <div class="stage" id="stage">
+      <video id="video" playsinline muted preload="auto" controls></video>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="toggles">
+      <label for="t-skel"><input type="checkbox" id="t-skel" checked>뼈대</label>
+      <label for="t-trail"><input type="checkbox" id="t-trail" checked>최근 2초 이동 경로</label>
+      <label for="t-lines"><input type="checkbox" id="t-lines" checked>코트 선</label>
+    </div>
+    <div class="live">
+      <canvas id="plan" aria-label="위에서 본 코트와 선수 위치"></canvas>
+      <div class="liveboard" id="liveboard"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s4" id="stats-sec" hidden>
+    <h2 id="s4">선수별 기록</h2>
+    <div class="tbl-wrap"><table id="stats"></table></div>
+    <div class="zkey"><span><i style="background:var(--pB2)"></i>베이스라인 뒤</span><span><i style="background:var(--ball)"></i>베이스라인~서비스라인</span><span><i style="background:var(--pA)"></i>서비스라인~네트</span></div>
+    <h2>히트맵</h2>
+    <p class="sub">선수가 오래 머문 곳일수록 진하게 표시됩니다.</p>
+    <div class="heats" id="heats"></div>
+    <h2>이동 속도</h2>
+    <p class="sub">그래프를 누르면 그 순간으로 이동합니다.</p>
+    <div class="chart">
+      <div class="legend" id="speed-legend"></div>
+      <canvas id="speed" aria-label="선수별 이동 속도 그래프"></canvas>
+    </div>
+  </section>
+
+  <section aria-labelledby="shoot-h">
+    <h2 id="shoot-h">잘 찍는 법</h2>
+    <ul class="tips">
+      <li>삼각대나 펜스 거치대로 <strong>카메라를 고정</strong>해 주세요. 찍는 동안 화면이 움직이면 위치가 틀어집니다.</li>
+      <li>베이스라인 뒤 높은 곳에서 코트 전체가 보이게 찍는 게 가장 정확합니다.</li>
+      <li>코트 네 모서리가 화면 안에 들어와야 합니다. 옆이나 대각선 각도도 괜찮아요.</li>
+      <li>엔드를 바꾸면 선수 이름표가 반대로 붙습니다. 분석 구간을 엔드 체인지 전후로 나눠 주세요.</li>
+    </ul>
+    <footer class="small">카메라 한 대로 위치를 추정하므로 50cm 안팎의 오차가 있을 수 있습니다. 공은 아직 추적하지 않습니다. 스윙 자세는 <a href="https://claude.ai/artifact/3hSYwqJJAhd52x6NTy9Ca2" target="_blank" rel="noopener">테니스 스윙 분석기</a>에서 볼 수 있어요.</footer>
+  </section>
+</main>
+
+<script type="module">
+const VISION_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3";
+const WASM_URL = new URL("wasm/vision_wasm_internal.wasm", location.href).href;
+const MODEL_URL = new URL("models/pose_landmarker_full.b64.txt", location.href).href;
+const SR = 15;            // samples per second
+const MAX_SEC = 20 * 60;
+const NJ = 33;
+const CW = 10.97, CL = 23.77, NET = CL / 2, SVC = 6.40, SGL = 1.37;
+const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+
+const $ = s => document.querySelector(s);
+const video = $("#video"), overlay = $("#overlay"), octx = overlay.getContext("2d");
+const S = { file: null, mtype: "singles", lines: "doubles", pts: [], H: null, Hinv: null, W: 0, Hh: 0, duration: 0, tracks: [], samples: null, t0: 0, busy: false };
+
+function segment(el, fn) {
+  el.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    el.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+    fn(b.dataset.v);
+  });
+}
+function setProgress(label, frac, num) {
+  $("#progress").hidden = false; $("#stage-txt").textContent = label; $("#stage-num").textContent = num || "";
+  $("#bar").style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
+}
+function showError(m) { $("#err").textContent = m; $("#err").hidden = !m; if (m) $("#err").scrollIntoView({ block: "center" }); }
+const mb = n => (n / 1048576).toFixed(1);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// ---------- homography ----------
+function solve(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r;
+    [M[c], M[p]] = [M[p], M[c]];
+    if (Math.abs(M[c][c]) < 1e-12) return null;
+    for (let r = 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+function homography(src, dst) {
+  const A = [], b = [];
+  for (let i = 0; i < 4; i++) {
+    const [x, y] = src[i], [u, v] = dst[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v);
+  }
+  const h = solve(A, b); return h ? [...h, 1] : null;
+}
+function inv3(m) {
+  const [a, b, c, d, e, f, g, h, i] = m;
+  const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+  const det = a * A + b * B + c * C; if (Math.abs(det) < 1e-12) return null;
+  return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * h - b * g) / det, (a * e - b * d) / det];
+}
+const apply = (m, [x, y]) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
+const toImg = p => apply(S.H, p), toCourt = p => apply(S.Hinv, p);
+function cornerCourt() {
+  return S.lines === "doubles" ? [[0, 0], [CW, 0], [CW, CL], [0, CL]] : [[SGL, 0], [CW - SGL, 0], [CW - SGL, CL], [SGL, CL]];
+}
+function isConvex(p) {
+  let sign = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = p[i], b = p[(i + 1) % 4], c = p[(i + 2) % 4];
+    const z = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+    if (z === 0) return false; const s = Math.sign(z); if (sign && s !== sign) return false; sign = s;
+  }
+  return true;
+}
+const COURT_LINES = [
+  [[0, 0], [CW, 0]], [[0, CL], [CW, CL]], [[0, 0], [0, CL]], [[CW, 0], [CW, CL]],
+  [[SGL, 0], [SGL, CL]], [[CW - SGL, 0], [CW - SGL, CL]],
+  [[SGL, NET - SVC], [CW - SGL, NET - SVC]], [[SGL, NET + SVC], [CW - SGL, NET + SVC]],
+  [[CW / 2, NET - SVC], [CW / 2, NET + SVC]], [[CW / 2, 0], [CW / 2, 0.15]], [[CW / 2, CL], [CW / 2, CL - 0.15]],
+];
+function drawCourtLines(ctx, color, lw) {
+  ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = "round";
+  for (const [a, b] of COURT_LINES) {
+    ctx.beginPath();
+    for (let k = 0; k <= 12; k++) { const p = toImg([a[0] + (b[0] - a[0]) * k / 12, a[1] + (b[1] - a[1]) * k / 12]); k ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+    ctx.stroke();
+  }
+  ctx.setLineDash([lw * 3, lw * 2]); ctx.beginPath(); ctx.moveTo(...toImg([-0.9, NET])); ctx.lineTo(...toImg([CW + 0.9, NET])); ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- step 1: open video ----------
+function once(el, ev, ms = 15000) {
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => { el.removeEventListener(ev, h); rej(new Error(`timeout:${ev}`)); }, ms);
+    const h = () => { clearTimeout(t); el.removeEventListener(ev, h); res(); };
+    el.addEventListener(ev, h);
+  });
+}
+const seek = t => new Promise(res => {
+  const done = () => { clearTimeout(to); video.removeEventListener("seeked", done); res(); };
+  const to = setTimeout(done, 3000);
+  video.addEventListener("seeked", done);
+  video.currentTime = t;
+});
+$("#file").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  showError("");
+  S.file = f; S.pts = []; S.H = null;
+  $("#pick-title").textContent = "다른 영상 고르기";
+  $("#pick-sub").textContent = `${f.name} · ${mb(f.size)}MB`;
+  if (video.src) URL.revokeObjectURL(video.src);
+  video.src = URL.createObjectURL(f);
+  try { await once(video, "loadedmetadata"); }
+  catch { showError("이 브라우저에서 영상을 열 수 없습니다. 휴대폰 사진 앱에서 다시 저장하거나 다른 브라우저로 열어 보세요."); return; }
+  S.W = video.videoWidth; S.Hh = video.videoHeight; S.duration = video.duration;
+  if (!S.W) { showError("영상 크기를 읽지 못했습니다."); return; }
+  $("#t1").value = Math.floor(Math.min(S.duration, MAX_SEC));
+  $("#t1").max = Math.floor(S.duration); $("#t0").max = Math.floor(S.duration) - 1;
+  $("#scrub").max = Math.max(0.1, S.duration - 0.05).toFixed(1); $("#scrub").value = 0;
+  $("#calib-sec").hidden = false; $("#res-sec").hidden = true; $("#stats-sec").hidden = true;
+  calib.width = S.W; calib.height = S.Hh;
+  await grabFrame(Math.min(0.5, S.duration / 2));
+  updatePrompt();
+  $("#calib-sec").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+segment($("#mtype"), v => { S.mtype = v; });
+
+// ---------- step 2: calibration ----------
+const calib = $("#calib"), cctx = calib.getContext("2d");
+const frameCanvas = document.createElement("canvas");
+async function grabFrame(t) {
+  await seek(t);
+  frameCanvas.width = S.W; frameCanvas.height = S.Hh;
+  frameCanvas.getContext("2d").drawImage(video, 0, 0, S.W, S.Hh);
+  $("#scrub-v").textContent = `${(+t).toFixed(1)}초`;
+  drawCalib();
+}
+let scrubT;
+$("#scrub").addEventListener("input", e => { clearTimeout(scrubT); const t = +e.target.value; $("#scrub-v").textContent = `${t.toFixed(1)}초`; scrubT = setTimeout(() => grabFrame(t), 120); });
+segment($("#lines"), v => { S.lines = v; recalc(); });
+const PROMPTS = ["카메라에 가까운 베이스라인의 왼쪽 끝", "같은 베이스라인의 오른쪽 끝", "먼 쪽 베이스라인의 오른쪽 끝", "먼 쪽 베이스라인의 왼쪽 끝"];
+function updatePrompt() {
+  const n = S.pts.length;
+  $("#prompt").innerHTML = n < 4
+    ? `<span class="pin">${n + 1}</span><span>${PROMPTS[n]}</span>`
+    : S.H ? `<span class="pin">✓</span><span>노란 선이 코트 선과 겹치는지 확인하고 분석을 시작하세요</span>`
+          : `<span class="pin">!</span><span>점의 순서가 꼬였어요. 처음부터 다시 찍어 주세요</span>`;
+  $("#go").disabled = !S.H || S.busy;
+}
+function recalc() {
+  S.H = S.Hinv = null;
+  if (S.pts.length === 4 && isConvex(S.pts)) {
+    const H = homography(cornerCourt(), S.pts);
+    if (H) { S.H = H; S.Hinv = inv3(H); if (!S.Hinv) S.H = null; }
+  }
+  updatePrompt(); drawCalib();
+}
+let drag = -1, loupe = null;
+function drawCalib() {
+  if (!frameCanvas.width) return;
+  cctx.drawImage(frameCanvas, 0, 0);
+  const s = Math.max(1.5, S.W / 500);
+  if (S.H) drawCourtLines(cctx, "rgba(230,245,40,.95)", s * 1.4);
+  else if (S.pts.length > 1) {
+    cctx.strokeStyle = "rgba(230,245,40,.9)"; cctx.lineWidth = s * 1.4; cctx.beginPath();
+    S.pts.forEach((p, i) => i ? cctx.lineTo(...p) : cctx.moveTo(...p)); cctx.stroke();
+  }
+  S.pts.forEach((p, i) => {
+    cctx.fillStyle = "rgba(230,245,40,.95)"; cctx.strokeStyle = "#16202b"; cctx.lineWidth = s;
+    cctx.beginPath(); cctx.arc(p[0], p[1], s * 7, 0, 7); cctx.fill(); cctx.stroke();
+    cctx.fillStyle = "#16202b"; cctx.font = `400 ${s * 9}px "Black Han Sans", sans-serif`; cctx.textAlign = "center"; cctx.textBaseline = "middle";
+    cctx.fillText(String(i + 1), p[0], p[1] + s * 0.5);
+  });
+  if (loupe) {
+    const R = Math.round(S.W * 0.09), Z = 3, size = R * 2 * Z / 2;
+    const lx = loupe[0] < S.W / 2 ? S.W - size - 12 : 12, ly = 12;
+    cctx.save();
+    cctx.beginPath(); cctx.rect(lx, ly, size, size); cctx.clip();
+    cctx.drawImage(frameCanvas, loupe[0] - R / 2, loupe[1] - R / 2, R, R, lx, ly, size, size);
+    cctx.strokeStyle = "rgba(230,245,40,.95)"; cctx.lineWidth = s;
+    cctx.beginPath(); cctx.moveTo(lx + size / 2, ly); cctx.lineTo(lx + size / 2, ly + size); cctx.moveTo(lx, ly + size / 2); cctx.lineTo(lx + size, ly + size / 2); cctx.stroke();
+    cctx.restore();
+    cctx.strokeStyle = "#fff"; cctx.lineWidth = s * 1.5; cctx.strokeRect(lx, ly, size, size);
+  }
+}
+function evPt(e) { const r = calib.getBoundingClientRect(); return [(e.clientX - r.left) * S.W / r.width, (e.clientY - r.top) * S.Hh / r.height]; }
+calib.addEventListener("pointerdown", e => {
+  if (!frameCanvas.width) return;
+  const p = evPt(e), r = calib.getBoundingClientRect(), hit = 26 * S.W / r.width;
+  drag = S.pts.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < hit);
+  if (drag < 0 && S.pts.length < 4) { S.pts.push(p); drag = S.pts.length - 1; }
+  if (drag >= 0) { calib.setPointerCapture(e.pointerId); loupe = S.pts[drag]; recalc(); }
+});
+calib.addEventListener("pointermove", e => { if (drag < 0) return; S.pts[drag] = evPt(e); loupe = S.pts[drag]; recalc(); });
+const endDrag = () => { if (drag < 0) return; drag = -1; loupe = null; drawCalib(); };
+calib.addEventListener("pointerup", endDrag); calib.addEventListener("pointercancel", endDrag);
+$("#undo").addEventListener("click", () => { S.pts.pop(); recalc(); });
+$("#reset").addEventListener("click", () => { S.pts = []; recalc(); });
+
+// ---------- engine ----------
+async function fetchBytes(url, onP) {
+  const r = await fetch(url); if (!r.ok) throw new Error(`파일을 받지 못했습니다 (${r.status})`);
+  const total = +r.headers.get("content-length") || 0;
+  if (!r.body || !r.body.getReader) { const b = new Uint8Array(await r.arrayBuffer()); onP(b.length, b.length); return b; }
+  const rd = r.body.getReader(), chunks = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; chunks.push(value); got += value.length; onP(got, total); }
+  const out = new Uint8Array(got); let o = 0; for (const c of chunks) { out.set(c, o); o += c.length; } return out;
+}
+function fromBase64(bytes) {
+  const txt = new TextDecoder().decode(bytes).trim();
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(txt);
+  const bin = atob(txt), out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out;
+}
+async function loadAssets() {
+  if (S.assets) return S.assets;
+  setProgress("분석 엔진 불러오는 중", 0.02);
+  const vision = await import(`${VISION_BASE}/vision_bundle.mjs`);
+  const wasm = await fetchBytes(WASM_URL, (g, t) => setProgress("분석 엔진 받는 중", t ? g / t * 0.6 : 0.3, `${mb(g)}${t ? " / " + mb(t) : ""}MB`));
+  const blobUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
+  const model = fromBase64(await fetchBytes(MODEL_URL, (g, t) => setProgress("자세 인식 모델 받는 중", 0.6 + (t ? g / t * 0.35 : 0.2), `${mb(g)}${t ? " / " + mb(t) : ""}MB`)));
+  const loader = `${VISION_BASE}/wasm/vision_wasm_internal.js`;
+  S.assets = { vision, model, filesets: [{ wasmLoaderPath: loader, wasmBinaryPath: blobUrl }, { wasmLoaderPath: loader, wasmBinaryPath: WASM_URL }] };
+  return S.assets;
+}
+async function makeLandmarker(delegate, numPoses, runningMode = "VIDEO") {
+  const A = await loadAssets();
+  const opts = { baseOptions: { modelAssetBuffer: A.model.slice(), delegate }, runningMode, numPoses, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 };
+  let err;
+  for (const fs of A.fileset ? [A.fileset] : A.filesets) {
+    try { const lm = await A.vision.PoseLandmarker.createFromOptions(fs, opts); A.fileset = fs; return { lm, ts: 0 }; }
+    catch (e) { err = e; }
+  }
+  throw err;
+}
+function run(inst, img) { inst.ts += 50; return inst.lm.detectForVideo(img, inst.ts); }
+const close = inst => { try { inst && inst.lm.close(); } catch {} };
+
+// ---------- detection on one frame ----------
+// Far players can be tiny, so each small half of the court also gets close-up crops:
+// tiles that sweep the half until a player is found, then a box that follows each found player.
+function ppmAt(c) { const a = toImg([c[0] - 0.5, c[1]]), b = toImg([c[0] + 0.5, c[1]]); return Math.hypot(b[0] - a[0], b[1] - a[1]); }
+function halfRegions() {
+  const out = [];
+  for (const [ya, yb] of [[-6, NET + 1], [NET - 1, CL + 6]]) {
+    const pts = [[-3, ya], [CW + 3, ya], [CW + 3, yb], [-3, yb]].map(toImg);
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    let x0 = Math.max(0, Math.min(...xs)), x1 = Math.min(S.W, Math.max(...xs)), y0 = Math.min(...ys), y1 = Math.min(S.Hh, Math.max(...ys));
+    const ppmFar = Math.min(ppmAt([CW / 2, ya]), ppmAt([CW / 2, yb]));
+    y0 = Math.max(0, y0 - 2.4 * ppmFar);
+    if (x1 - x0 < 20 || y1 - y0 < 20 || !Number.isFinite(ppmFar)) { out.push(null); continue; }
+    // a person shorter than ~1/6 of the frame height is hard to find on the full frame
+    const bodyPx = 1.8 * ppmFar;
+    if (bodyPx > S.Hh / 6) { out.push(null); continue; }
+    const side = Math.max(96, Math.min(Math.min(S.W, S.Hh), 5.5 * ppmFar));
+    const tiles = [];
+    const nx = Math.max(1, Math.ceil((x1 - x0 - side) / (side * 0.75)) + 1), ny = Math.max(1, Math.ceil((y1 - y0 - side) / (side * 0.75)) + 1);
+    for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
+      const tx = nx === 1 ? (x0 + x1 - side) / 2 : x0 + (x1 - x0 - side) * ix / (nx - 1);
+      const ty = ny === 1 ? (y0 + y1 - side) / 2 : y0 + (y1 - y0 - side) * iy / (ny - 1);
+      tiles.push(clampBox([tx, ty, side, side]));
+    }
+    out.push({ tiles, next: 0 });
+  }
+  return out;
+}
+function clampBox([x, y, w, h]) {
+  w = Math.min(w, S.W); h = Math.min(h, S.Hh);
+  return [Math.max(0, Math.min(S.W - w, x)), Math.max(0, Math.min(S.Hh - h, y)), w, h];
+}
+function roiBox(c) {
+  const ppm = ppmAt(c), f = toImg(c), side = Math.max(96, 4.5 * ppm);
+  return clampBox([f[0] - side / 2, f[1] - 0.95 * ppm - side / 2, side, side]);
+}
+function personFrom(lmk, ox, oy, sx, sy) {
+  const kp = new Float32Array(NJ * 2); let vis = 0;
+  for (let j = 0; j < NJ; j++) { kp[j * 2] = ox + lmk[j].x * sx; kp[j * 2 + 1] = oy + lmk[j].y * sy; }
+  for (const j of [11, 12, 23, 24, 27, 28]) vis += lmk[j].visibility ?? 1;
+  const va = lmk[27].visibility ?? 1, vb = lmk[28].visibility ?? 1;
+  let fx, fy;
+  if (va > 0.3 && vb > 0.3) { fx = (kp[54] + kp[56]) / 2; fy = (kp[55] + kp[57]) / 2; }
+  else if (va >= vb) { fx = kp[54]; fy = kp[55]; } else { fx = kp[56]; fy = kp[57]; }
+  const c = toCourt([fx, fy]);
+  return { kp, foot: [fx, fy], court: c, vis: vis / 6 };
+}
+const inPlayArea = c => Number.isFinite(c[0]) && c[0] > -3.5 && c[0] < CW + 3.5 && c[1] > -6.5 && c[1] < CL + 6.5
+  && !(Math.abs(c[1] - NET) < 1.3 && (c[0] < -0.4 || c[0] > CW + 0.4));   // umpire chair, net-post ball kids
+const cropCanvas = document.createElement("canvas"), cropCtx = cropCanvas.getContext("2d");
+const smallCanvas = document.createElement("canvas");
+function smallFrame() {
+  const k = Math.min(1, 960 / Math.max(S.W, S.Hh)), w = Math.round(S.W * k), h = Math.round(S.Hh * k);
+  if (smallCanvas.width !== w || smallCanvas.height !== h) { smallCanvas.width = w; smallCanvas.height = h; }
+  smallCanvas.getContext("2d").drawImage(frameCanvas, 0, 0, w, h);
+  return smallCanvas;
+}
+function detectCrop(E, box, out) {
+  const [x, y, w, h] = box, scale = Math.max(1, Math.min(4, 320 / Math.max(w, h)));
+  cropCanvas.width = Math.round(w * scale); cropCanvas.height = Math.round(h * scale);
+  cropCtx.drawImage(frameCanvas, x, y, w, h, 0, 0, cropCanvas.width, cropCanvas.height);
+  const r = E.crop.lm.detect(cropCanvas);
+  for (const l of r.landmarks || []) out.push(personFrom(l, x, y, w, h));
+}
+function detectFrame(E, regions, t) {
+  const people = [];
+  // one full-resolution copy for the close-up crops, one ~960px copy for the whole-frame pass
+  // (in tests the engine found far fewer people on a full-resolution canvas)
+  if (frameCanvas.width !== S.W || frameCanvas.height !== S.Hh) { frameCanvas.width = S.W; frameCanvas.height = S.Hh; }
+  frameCanvas.getContext("2d").drawImage(video, 0, 0, S.W, S.Hh);
+  const r = run(E.full, smallFrame());
+  for (const l of r.landmarks || []) people.push(personFrom(l, 0, 0, S.W, S.Hh));
+
+  const expected = S.mtype === "doubles" ? 2 : 1;
+  regions.forEach((R, k) => {
+    if (!R || !E.crop) return;
+    const known = (E.known[k] || []).filter(q => t - q.t < 0.7);
+    for (const q of known) detectCrop(E, roiBox(q.court), people);
+    if (known.length < expected) {
+      const n = known.length ? 1 : 2;
+      for (let m = 0; m < n; m++) { detectCrop(E, R.tiles[R.next % R.tiles.length], people); R.next++; }
+    }
+  });
+  // keep people on/near the court, merge duplicates found by several passes
+  const kept = [];
+  for (const p of people.filter(p => inPlayArea(p.court)).sort((a, b) => b.vis - a.vis)) {
+    if (kept.some(q => Math.hypot(q.court[0] - p.court[0], q.court[1] - p.court[1]) < 0.9)) continue;
+    kept.push(p);
+  }
+  regions.forEach((R, k) => {
+    if (!R) return;
+    const mine = kept.filter(p => k === 0 ? p.court[1] < NET : p.court[1] >= NET).map(p => ({ court: p.court, t }));
+    const old = (E.known[k] || []).filter(q => t - q.t < 0.7 && !mine.some(m => Math.hypot(m.court[0] - q.court[0], m.court[1] - q.court[1]) < 1.5));
+    E.known[k] = [...mine, ...old].slice(0, expected + 1);
+  });
+  return kept;
+}
+
+// ---------- GPU check: compare with CPU on a few frames before the real pass ----------
+async function buildEngine(t0, t1, regions) {
+  setProgress("엔진 준비 중", 0.97);
+  const cpu = await makeLandmarker("CPU", 4);
+  let gpu = null;
+  try { gpu = await makeLandmarker("GPU", 4); } catch (e) { console.warn("GPU unavailable", e); }
+  let delegate = "CPU";
+  if (gpu) {
+    let hits = 0, agree = 0, tc = 0, tg = 0, calls = 0, failed = false;
+    // compare on the same images the real pass uses: the full frame and the close-up tiles
+    const imgs = [];
+    const tiles = regions.filter(Boolean).flatMap(R => R.tiles);
+    for (let k = 0; k < 4 && !failed; k++) {
+      await seek(t0 + (t1 - t0) * (k + 0.5) / 4);
+      setProgress("GPU 확인 중", k / 4, `${k + 1} / 4`);
+      frameCanvas.width = S.W; frameCanvas.height = S.Hh; frameCanvas.getContext("2d").drawImage(video, 0, 0, S.W, S.Hh);
+      for (const box of [null, ...tiles]) {
+        let img = box ? frameCanvas : smallFrame();
+        if (box) {
+          const [x, y, w, h] = box, sc = Math.max(1, Math.min(4, 320 / Math.max(w, h)));
+          cropCanvas.width = Math.round(w * sc); cropCanvas.height = Math.round(h * sc);
+          cropCtx.drawImage(frameCanvas, x, y, w, h, 0, 0, cropCanvas.width, cropCanvas.height); img = cropCanvas;
+        }
+        let a = performance.now(); const rc = run(cpu, img); const dc = performance.now() - a;
+        let rg; a = performance.now();
+        try { rg = run(gpu, img); } catch (e) { console.warn(e); failed = true; break; }
+        const dg = performance.now() - a;
+        if (calls++ > 0) { tc += dc; tg += dg; }
+        for (const l of rc.landmarks || []) {
+          hits++;
+          const best = Math.min(...(rg.landmarks || []).map(m => { let s = 0; for (let j = 11; j <= 28; j++) s += Math.hypot(l[j].x - m[j].x, l[j].y - m[j].y); return s / 18; }), Infinity);
+          if (best < 0.03) agree++;
+        }
+      }
+    }
+    const ok = !failed && hits >= 3 && agree / hits >= 0.75 && tg < tc * 0.85;
+    console.info("GPU check", { hits, agree, tc, tg, ok });
+    delegate = ok ? "GPU" : "CPU";
+  }
+  const full = delegate === "GPU" ? gpu : cpu;
+  close(delegate === "GPU" ? cpu : gpu);
+  const crop = regions.some(Boolean) ? await makeLandmarker(delegate, 2, "IMAGE") : null;
+  return { full, crop, delegate, known: [[], []] };
+}
+
+// ---------- step 3: analysis ----------
+$("#go").addEventListener("click", async () => {
+  if (!S.H || S.busy) return;
+  S.busy = true; $("#go").disabled = true; showError("");
+  let E;
+  try {
+    const t0 = Math.max(0, Math.min(+$("#t0").value || 0, S.duration - 1));
+    let t1 = +$("#t1").value || S.duration; t1 = Math.min(S.duration, Math.max(t0 + 1, t1), t0 + MAX_SEC);
+    const regions = halfRegions();
+    $("#res-sec").hidden = false; layoutStage();   // the engine reads frames from the visible video element
+    E = await buildEngine(t0, t1, regions);
+    const samples = await extract(E, regions, t0, t1);
+    setProgress("기록 계산 중", 1);
+    S.t0 = t0; S.samples = samples;
+    S.tracks = buildTracks(samples, S.mtype);
+    if (!S.tracks.some(t => t.found > 0.1)) throw new Error("코트 위에서 선수를 거의 찾지 못했어요. 코트 모서리를 다시 확인하거나 선수가 더 크게 보이는 영상으로 시도해 주세요.");
+    showResults(E.delegate, t1 - t0);
+  } catch (e) {
+    console.error(e);
+    $("#progress").hidden = true;
+    const m = String(e && e.message || e);
+    showError(/fetch|network|Failed|timeout/i.test(m) ? `파일을 불러오다가 멈췄어요. 인터넷 연결을 확인하고 다시 눌러 주세요. (${m})` : m);
+  } finally {
+    if (E) { close(E.full); close(E.crop); }
+    S.busy = false; $("#go").disabled = !S.H; video.controls = true; video.playbackRate = 1;
+  }
+});
+
+async function extract(E, regions, t0, t1) {
+  const samples = [];
+  const n = Math.floor((t1 - t0) * SR);
+  let next = t0, procMs = 60;
+  video.controls = false;
+  $("#res-sec").hidden = false; layoutStage();
+  const record = mt => {
+    const a = performance.now();
+    const people = detectFrame(E, regions, mt);
+    procMs = procMs * 0.85 + (performance.now() - a) * 0.15;
+    samples.push({ t: mt, people });
+    drawLive(people);
+  };
+  await seek(t0);
+  if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) {
+    await new Promise((resolve, reject) => {
+      let stopped = false;
+      const finish = () => { if (stopped) return; stopped = true; video.pause(); resolve(); };
+      const cb = (now, meta) => {
+        if (stopped) return;
+        const mt = meta.mediaTime;
+        if (mt >= next - 0.5 / SR) {
+          try { record(mt); } catch (e) { stopped = true; video.pause(); reject(e); return; }
+          next = Math.max(next + 1 / SR, mt + 0.5 / SR);
+          const rate = Math.max(0.1, Math.min(2, (1000 / SR) / procMs * 0.8));
+          if (Math.abs(rate - video.playbackRate) > 0.05) video.playbackRate = rate;
+          setProgress("선수 추적 중", (mt - t0) / (t1 - t0), `${fmtTime(mt - t0)} / ${fmtTime(t1 - t0)} · ${video.playbackRate.toFixed(2)}배속 · ${E.delegate === "GPU" ? "GPU 가속" : "CPU"}`);
+        }
+        if (mt >= t1 - 0.02) return finish();
+        video.requestVideoFrameCallback(cb);
+      };
+      video.addEventListener("ended", finish, { once: true });
+      video.playbackRate = 0.5;
+      video.requestVideoFrameCallback(cb);
+      video.play().catch(reject);
+    });
+  } else {
+    for (let i = 0; i < n; i++) {
+      const t = t0 + (i + 0.5) / SR; await seek(t); record(t);
+      setProgress("선수 추적 중", i / n, `${fmtTime(t - t0)} / ${fmtTime(t1 - t0)}`);
+    }
+  }
+  return samples;
+}
+function drawLive(people) {
+  octx.clearRect(0, 0, S.W, S.Hh);
+  drawCourtLines(octx, "rgba(230,245,40,.55)", Math.max(1.5, S.W / 700));
+  for (const p of people) drawPerson(octx, p, "#ffffff", "");
+}
+
+// ---------- tracking: who is who ----------
+function buildTracks(samples, mtype) {
+  const per = mtype === "doubles" ? 2 : 1;
+  const names = mtype === "doubles" ? [["A1", "A2"], ["B1", "B2"]] : [["A"], ["B"]];
+  const colors = mtype === "doubles" ? [["--pA", "--pA2"], ["--pB", "--pB2"]] : [["--pA"], ["--pB"]];
+  const tracks = [];
+  for (let side = 0; side < 2; side++) for (let k = 0; k < per; k++)
+    tracks.push({ side, name: names[side][k], color: colors[side][k], raw: samples.map(() => null), last: null, lastT: -1 });
+  samples.forEach((s, i) => {
+    for (let side = 0; side < 2; side++) {
+      const home = side === 0 ? [CW / 2, -1] : [CW / 2, CL + 1];
+      const cands = s.people.filter(p => side === 0 ? p.court[1] < NET : p.court[1] >= NET);
+      const ts = tracks.filter(t => t.side === side);
+      // greedy assignment by distance to each track's last position (gated by plausible running speed)
+      const pairs = [];
+      ts.forEach((t, ti) => cands.forEach((p, pi) => {
+        const ref = t.last || home, dt = t.last ? s.t - t.lastT : 99;
+        const d = Math.hypot(p.court[0] - ref[0], p.court[1] - ref[1]);
+        const gate = t.last ? 1.5 + 9 * Math.min(dt, 3) : 99;
+        if (d <= gate) pairs.push([d + (t.last ? 0 : 50), ti, pi]);
+      }));
+      pairs.sort((a, b) => a[0] - b[0]);
+      const usedT = new Set(), usedP = new Set();
+      for (const [, ti, pi] of pairs) {
+        if (usedT.has(ti) || usedP.has(pi)) continue;
+        usedT.add(ti); usedP.add(pi);
+        const t = ts[ti], p = cands[pi];
+        t.raw[i] = p; t.last = p.court; t.lastT = s.t;
+      }
+    }
+  });
+  for (const t of tracks) finishTrack(t, samples);
+  return tracks;
+}
+function finishTrack(t, samples) {
+  const n = samples.length, x = new Float64Array(n).fill(NaN), y = new Float64Array(n).fill(NaN);
+  t.raw.forEach((p, i) => { if (p) { x[i] = p.court[0]; y[i] = p.court[1]; } });
+  t.found = t.raw.filter(Boolean).length / Math.max(1, n);
+  // median filter removes single-frame jumps
+  const med = a => { const o = new Float64Array(n); for (let i = 0; i < n; i++) { const w = []; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < n && Number.isFinite(a[j])) w.push(a[j]); w.sort((p, q) => p - q); o[i] = Number.isFinite(a[i]) && w.length ? w[w.length >> 1] : NaN; } return o; };
+  let mx = med(x), my = med(y);
+  // fill gaps up to 1 second
+  const fill = a => { let i = 0; while (i < n) { if (!Number.isFinite(a[i])) { let j = i; while (j < n && !Number.isFinite(a[j])) j++; if (i > 0 && j < n && j - i <= SR) for (let k = i; k < j; k++) a[k] = a[i - 1] + (a[j] - a[i - 1]) * (k - i + 1) / (j - i + 1); i = j; } else i++; } return a; };
+  mx = fill(mx); my = fill(my);
+  const smooth = (a, w) => { const o = new Float64Array(n); for (let i = 0; i < n; i++) { if (!Number.isFinite(a[i])) { o[i] = NaN; continue; } let s = 0, c = 0; for (let j = i - w; j <= i + w; j++) if (j >= 0 && j < n && Number.isFinite(a[j])) { s += a[j]; c++; } o[i] = s / c; } return o; };
+  t.x = smooth(mx, 3); t.y = smooth(my, 3);
+  // speed and distance use a heavier smoothing: far-court positions jitter by tens of cm per frame
+  const sx = smooth(mx, 5), sy = smooth(my, 5), h = 2;
+  const sp = new Float64Array(n).fill(NaN);
+  for (let i = h; i < n - h; i++) {
+    const dt = samples[i + h].t - samples[i - h].t;
+    if (dt > 0 && dt < 4 * h / SR) { const v = Math.hypot(sx[i + h] - sx[i - h], sy[i + h] - sy[i - h]) / dt; if (Number.isFinite(v) && v < 9) sp[i] = v; }
+  }
+  t.speed = smooth(sp, 2);
+  // stats
+  let dist = 0, top = 0, cnt = 0, depthSum = 0, zone = [0, 0, 0], deuce = 0, netVisits = 0, inNet = 0, sprints = 0, fast = 0;
+  for (let i = 0; i < n; i++) {
+    if (i > 0 && Number.isFinite(t.speed[i])) dist += t.speed[i] * (samples[i].t - samples[i - 1].t);
+    if (Number.isFinite(t.speed[i])) { top = Math.max(top, t.speed[i]); if (t.speed[i] > 4) fast++; else { if (fast >= 0.3 * SR) sprints++; fast = 0; } }
+    if (!Number.isFinite(t.x[i])) continue;
+    const depth = t.side === 0 ? t.y[i] : CL - t.y[i];      // metres in from own baseline
+    cnt++; depthSum += depth;
+    const z = depth < 0 ? 0 : depth < NET - SVC ? 1 : 2; zone[z]++;
+    if (z === 2) inNet++; else { if (inNet >= 0.5 * SR) netVisits++; inNet = 0; }
+    const right = t.side === 0 ? t.x[i] > CW / 2 : t.x[i] < CW / 2;   // player's right-hand side = deuce court
+    if (right) deuce++;
+  }
+  if (inNet >= 0.5 * SR) netVisits++;
+  if (fast >= 0.3 * SR) sprints++;
+  t.stats = { dist, top, depth: cnt ? depthSum / cnt : NaN, zone: zone.map(z => cnt ? z / cnt : 0), deuce: cnt ? deuce / cnt : NaN, netVisits, sprints, seen: cnt / Math.max(1, n) };
+}
+
+// ---------- results ----------
+function layoutStage() {
+  const st = $("#stage");
+  st.style.aspectRatio = `${S.W} / ${S.Hh}`;
+  st.style.width = `min(100%, calc(62vh * ${S.W / S.Hh}))`;
+  overlay.width = S.W; overlay.height = S.Hh;
+}
+function showResults(delegate, span) {
+  $("#res-sec").hidden = false; $("#stats-sec").hidden = false;
+  const seen = S.tracks.map(t => `${t.name} ${Math.round(t.stats.seen * 100)}%`).join(", ");
+  $("#res-sub").textContent = `${fmtTime(span)} 구간 분석 · 선수 인식률 ${seen} · ${delegate === "GPU" ? "GPU 가속" : "CPU 처리"}. 선수 A는 ①② 베이스라인 쪽, B는 반대쪽 선수입니다.`;
+  setProgress("분석 완료", 1, `${S.samples.length}개 장면`);
+  renderStats(); renderHeats(); renderLegend();
+  seek(S.t0).then(() => renderAt(S.t0));
+  $("#res-sec").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const f1 = v => Number.isFinite(v) ? v.toFixed(1) : "–";
+function renderStats() {
+  const T = S.tracks;
+  const zoneBar = z => `<div class="zone" role="img" aria-label="뒤 ${Math.round(z[0] * 100)}%, 미드 ${Math.round(z[1] * 100)}%, 네트 ${Math.round(z[2] * 100)}%"><i style="width:${z[0] * 100}%;background:var(--pB2)"></i><i style="width:${z[1] * 100}%;background:var(--ball)"></i><i style="width:${z[2] * 100}%;background:var(--pA)"></i></div>`;
+  const rows = [
+    ["이동 거리", t => `${Math.round(t.stats.dist)} m`],
+    ["최고 속도", t => `${f1(t.stats.top)} m/s<small>${f1(t.stats.top * 3.6)} km/h</small>`],
+    ["전력 질주(4m/s 이상)", t => `${t.stats.sprints}회`],
+    ["평균 위치", t => Number.isFinite(t.stats.depth) ? (t.stats.depth < 0 ? `${f1(-t.stats.depth)} m<small>베이스라인 뒤</small>` : `${f1(t.stats.depth)} m<small>베이스라인 안</small>`) : "–"],
+    ["네트 접근", t => `${t.stats.netVisits}회`],
+    ["듀스 쪽 / 애드 쪽", t => Number.isFinite(t.stats.deuce) ? `${Math.round(t.stats.deuce * 100)} / ${Math.round((1 - t.stats.deuce) * 100)}%` : "–"],
+    ["구역별 시간", t => zoneBar(t.stats.zone)],
+    ["화면에서 찾은 비율", t => `${Math.round(t.stats.seen * 100)}%`],
+  ];
+  $("#stats").innerHTML = `<thead><tr><th></th>${T.map(t => `<th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(${t.color});margin-right:6px"></span>선수 ${t.name}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([k, f]) => `<tr><td>${k}</td>${T.map(t => `<td class="n">${f(t)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+function renderLegend() {
+  $("#speed-legend").innerHTML = `<span>세로축 m/s</span>` + S.tracks.map(t => `<span><i style="background:var(${t.color})"></i>선수 ${t.name}</span>`).join("");
+  $("#liveboard").innerHTML = S.tracks.map((t, k) => `<div class="pcard"><span class="sw" style="background:var(${t.color})"></span><b>선수 ${t.name}</b><span class="v" id="lv-${k}">–</span><small id="lz-${k}">–</small></div>`).join("");
+}
+
+// top-down court drawing (court is drawn vertically, side A at the bottom)
+const PM = { mx: 3, my: 5 };  // margin in metres
+function planXform(cv) {
+  const w = cv.width, h = cv.height, sx = w / (CW + 2 * PM.mx), sy = h / (CL + 2 * PM.my);
+  return { w, h, P: ([x, y]) => [(x + PM.mx) * sx, h - (y + PM.my) * sy], sx, sy };
+}
+function drawPlan(cv, extra) {
+  const dpr = window.devicePixelRatio || 1, cw = cv.clientWidth; if (!cw) return null;
+  const ch = cw * (CL + 2 * PM.my) / (CW + 2 * PM.mx);
+  if (cv.width !== Math.round(cw * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+  const c = cv.getContext("2d"), X = planXform(cv);
+  c.fillStyle = css("--court-plan-out"); c.fillRect(0, 0, X.w, X.h);
+  const a = X.P([0, CL]), b = X.P([CW, 0]);
+  c.fillStyle = css("--court-plan"); c.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+  if (extra && extra.under) extra.under(c, X);
+  c.strokeStyle = "rgba(255,255,255,.9)"; c.lineWidth = Math.max(1, X.w / 160);
+  for (const [p, q] of COURT_LINES) { c.beginPath(); c.moveTo(...X.P(p)); c.lineTo(...X.P(q)); c.stroke(); }
+  c.setLineDash([3 * dpr, 2 * dpr]); c.beginPath(); c.moveTo(...X.P([-0.9, NET])); c.lineTo(...X.P([CW + 0.9, NET])); c.stroke(); c.setLineDash([]);
+  return { c, X, dpr };
+}
+function renderHeats() {
+  const box = $("#heats");
+  box.innerHTML = S.tracks.map((t, k) => `<div class="heat"><canvas id="hm-${k}" aria-label="선수 ${t.name} 히트맵"></canvas><b><span style="width:10px;height:10px;border-radius:50%;background:var(${t.color})"></span>선수 ${t.name}</b></div>`).join("");
+  requestAnimationFrame(() => S.tracks.forEach((t, k) => drawHeat($(`#hm-${k}`), t)));
+}
+function drawHeat(cv, t) {
+  drawPlan(cv, { under: (c, X) => {
+    const g = 0.5, gw = Math.ceil((CW + 2 * PM.mx) / g), gh = Math.ceil((CL + 2 * PM.my) / g), grid = new Float32Array(gw * gh);
+    for (let i = 0; i < t.x.length; i++) {
+      if (!Number.isFinite(t.x[i])) continue;
+      const cx = (t.x[i] + PM.mx) / g, cy = (t.y[i] + PM.my) / g;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+        const gx = Math.floor(cx) + dx, gy = Math.floor(cy) + dy; if (gx < 0 || gy < 0 || gx >= gw || gy >= gh) continue;
+        const d2 = (gx + 0.5 - cx) ** 2 + (gy + 0.5 - cy) ** 2; grid[gy * gw + gx] += Math.exp(-d2 / 2.2);
+      }
+    }
+    let mx = 0; for (const v of grid) mx = Math.max(mx, v); if (!mx) return;
+    const col = css(t.color);
+    for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+      const v = grid[gy * gw + gx] / mx; if (v < 0.04) continue;
+      c.globalAlpha = Math.min(0.92, Math.pow(v, 0.6)); c.fillStyle = col;
+      const p = X.P([gx * g - PM.mx, (gy + 1) * g - PM.my]);
+      c.fillRect(p[0], p[1], g * X.sx + 0.5, g * X.sy + 0.5);
+    }
+    c.globalAlpha = 1;
+  } });
+}
+
+// live overlay during playback
+function sampleAt(t) {
+  const s = S.samples; if (!s || !s.length) return -1;
+  let lo = 0, hi = s.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (s[m].t < t) lo = m + 1; else hi = m; }
+  if (lo > 0 && Math.abs(s[lo - 1].t - t) < Math.abs(s[lo].t - t)) lo--;
+  return Math.abs(s[lo].t - t) < 0.4 ? lo : -1;
+}
+function drawPerson(ctx, p, color, label) {
+  const lw = Math.max(1.5, S.W / 650), kp = p.kp;
+  if ($("#t-skel").checked) {
+    ctx.lineCap = "round";
+    for (const [a, b] of CONN) { ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = lw + 2; ctx.beginPath(); ctx.moveTo(kp[a * 2], kp[a * 2 + 1]); ctx.lineTo(kp[b * 2], kp[b * 2 + 1]); ctx.stroke(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.stroke(); }
+  }
+  // ground ring
+  const ring = [];
+  for (let k = 0; k <= 24; k++) { const a = k / 24 * Math.PI * 2; ring.push(toImg([p.court[0] + Math.cos(a) * 0.45, p.court[1] + Math.sin(a) * 0.45])); }
+  ctx.strokeStyle = color; ctx.lineWidth = lw * 1.6; ctx.beginPath(); ring.forEach((q, k) => k ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke();
+  if (label) {
+    let top = Infinity, cx = 0; for (let j = 0; j < 13; j++) if (kp[j * 2 + 1] < top) { top = kp[j * 2 + 1]; cx = kp[j * 2]; }
+    const fs = Math.max(12, S.W / 55);
+    ctx.font = `700 ${fs}px "Noto Sans KR", sans-serif`; ctx.textAlign = "center";
+    const tw = ctx.measureText(label).width + fs * 0.8;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(cx - tw / 2, top - fs * 1.9, tw, fs * 1.4, fs * 0.3); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.fillText(label, cx, top - fs * 0.85); ctx.textAlign = "start";
+  }
+}
+let lastIdx = -2;
+function renderAt(t) {
+  if (!S.tracks.length) return;
+  const i = sampleAt(t);
+  if (i === lastIdx) return; lastIdx = i;
+  octx.clearRect(0, 0, S.W, S.Hh);
+  if ($("#t-lines").checked) drawCourtLines(octx, "rgba(230,245,40,.45)", Math.max(1.5, S.W / 700));
+  const trail = $("#t-trail").checked;
+  S.tracks.forEach((tr, k) => {
+    const col = css(tr.color);
+    if (i >= 0 && trail) {
+      octx.strokeStyle = col; octx.lineWidth = Math.max(2, S.W / 400); octx.lineJoin = "round"; octx.globalAlpha = 0.85; octx.beginPath();
+      let pen = false;
+      for (let j = Math.max(0, i - 2 * SR); j <= i; j++) { if (!Number.isFinite(tr.x[j])) { pen = false; continue; } const p = toImg([tr.x[j], tr.y[j]]); pen ? octx.lineTo(...p) : octx.moveTo(...p); pen = true; }
+      octx.stroke(); octx.globalAlpha = 1;
+    }
+    const p = i >= 0 ? tr.raw[i] : null;
+    if (p) drawPerson(octx, p, col, tr.name);
+    const v = i >= 0 ? tr.speed[i] : NaN;
+    const lv = $(`#lv-${k}`); if (lv) lv.textContent = Number.isFinite(v) ? `${v.toFixed(1)} m/s` : "–";
+    const lz = $(`#lz-${k}`);
+    if (lz) {
+      if (i >= 0 && Number.isFinite(tr.x[i])) { const d = tr.side === 0 ? tr.y[i] : CL - tr.y[i]; lz.textContent = d < 0 ? `베이스라인 뒤 ${(-d).toFixed(1)}m` : d < NET - SVC ? `베이스라인 안 ${d.toFixed(1)}m` : `네트까지 ${Math.abs(NET - tr.y[i]).toFixed(1)}m`; }
+      else lz.textContent = "화면에서 안 보임";
+    }
+  });
+  drawLivePlan(i);
+  drawSpeed(t);
+}
+function drawLivePlan(i) {
+  const r = drawPlan($("#plan")); if (!r) return;
+  const { c, X, dpr } = r;
+  S.tracks.forEach(tr => {
+    const col = css(tr.color);
+    if (i < 0) return;
+    c.strokeStyle = col; c.lineWidth = 2 * dpr; c.globalAlpha = 0.8; c.beginPath(); let pen = false;
+    for (let j = Math.max(0, i - 3 * SR); j <= i; j++) { if (!Number.isFinite(tr.x[j])) { pen = false; continue; } const p = X.P([tr.x[j], tr.y[j]]); pen ? c.lineTo(...p) : c.moveTo(...p); pen = true; }
+    c.stroke(); c.globalAlpha = 1;
+    if (Number.isFinite(tr.x[i])) {
+      const p = X.P([tr.x[i], tr.y[i]]);
+      c.fillStyle = col; c.strokeStyle = "#fff"; c.lineWidth = 2 * dpr; c.beginPath(); c.arc(p[0], p[1], 6 * dpr, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = "#fff"; c.font = `700 ${10 * dpr}px "Noto Sans KR", sans-serif`; c.textAlign = "center"; c.fillText(tr.name, p[0], p[1] - 9 * dpr); c.textAlign = "start";
+    }
+  });
+}
+function drawSpeed(t) {
+  const cv = $("#speed"); if ($("#stats-sec").hidden) return;
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; if (!w) return;
+  if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const s = S.samples, t0 = s[0].t, t1 = s[s.length - 1].t, L = 30, R = 6, T = 6, B = 18, yMax = 8;
+  const x = tt => L + (w - L - R) * (tt - t0) / Math.max(0.001, t1 - t0), y = v => T + (h - T - B) * (1 - v / yMax);
+  c.font = `11px "IBM Plex Mono", monospace`; c.fillStyle = css("--muted"); c.strokeStyle = css("--grid"); c.lineWidth = 1;
+  for (let v = 0; v <= yMax; v += 2) { const yy = Math.round(y(v)) + .5; c.beginPath(); c.moveTo(L, yy); c.lineTo(w - R, yy); c.stroke(); c.textAlign = "right"; c.textBaseline = "middle"; c.fillText(v, L - 5, yy); }
+  const span = t1 - t0, tick = span > 600 ? 120 : span > 240 ? 60 : span > 90 ? 30 : span > 30 ? 10 : 5;
+  c.textAlign = "center"; c.textBaseline = "alphabetic";
+  for (let k = 0; k <= span; k += tick) c.fillText(fmtTime(k), x(t0 + k), h - 4);
+  for (const tr of S.tracks) {
+    c.strokeStyle = css(tr.color); c.lineWidth = 1.4; c.beginPath(); let pen = false;
+    for (let i = 0; i < s.length; i++) { const v = tr.speed[i]; if (!Number.isFinite(v)) { pen = false; continue; } const X = x(s[i].t), Y = y(Math.min(yMax, v)); pen ? c.lineTo(X, Y) : c.moveTo(X, Y); pen = true; }
+    c.stroke();
+  }
+  const px = x(Math.max(t0, Math.min(t1, t)));
+  c.strokeStyle = css("--ink"); c.lineWidth = 1.5; c.beginPath(); c.moveTo(px, T - 2); c.lineTo(px, h - B + 2); c.stroke();
+}
+$("#speed").addEventListener("click", e => {
+  if (!S.samples) return;
+  const r = e.currentTarget.getBoundingClientRect(), s = S.samples, frac = Math.max(0, Math.min(1, (e.clientX - r.left - 30) / (r.width - 36)));
+  video.currentTime = s[0].t + frac * (s[s.length - 1].t - s[0].t);
+});
+for (const id of ["#t-skel", "#t-trail", "#t-lines"]) $(id).addEventListener("change", () => { lastIdx = -2; renderAt(video.currentTime); });
+function loop() { if (!S.busy && S.tracks.length) renderAt(video.currentTime); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+const redraw = () => { lastIdx = -2; if (S.tracks.length && !$("#stats-sec").hidden) { S.tracks.forEach((t, k) => { const cv = $(`#hm-${k}`); if (cv) { cv.width = 0; drawHeat(cv, t); } }); $("#plan").width = 0; $("#speed").width = 0; renderAt(video.currentTime); } };
+addEventListener("resize", redraw);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+</script>

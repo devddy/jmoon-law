@@ -337,7 +337,7 @@ footer.small { font-size: 12.5px; color: var(--muted); }
       <li>슬로모션이나 60fps로 찍으면 빠른 임팩트를 더 잘 잡습니다.</li>
       <li>다른 사람이 화면에 크게 잡히면 그 사람을 따라갈 수 있어요.</li>
     </ul>
-    <footer class="small">카메라 한 대로 3D 자세를 추정하므로 각도에 몇 도 정도 오차가 있습니다. 라켓과 공은 추적하지 않아서 손목이 가장 빠른 순간을 임팩트로 봅니다. 코멘트는 일반적인 코칭 기준에 따른 참고용입니다.</footer>
+    <footer class="small">카메라 한 대로 3D 자세를 추정하므로 각도에 몇 도 정도 오차가 있습니다. 라켓과 공은 추적하지 않아서 손목이 가장 빠른 순간을 임팩트로 봅니다. 코멘트는 일반적인 코칭 기준에 따른 참고용입니다. 경기 영상의 선수 이동은 <a href="https://claude.ai/artifact/BisjLMiH7YutJ98EAfNapv" target="_blank" rel="noopener" style="color:var(--court)">테니스 경기 분석기</a>에서 볼 수 있어요.</footer>
   </section>
 </main>
 
@@ -476,12 +476,19 @@ async function extract(engine, info) {
   let mode = engine.gpu ? "verify" : "cpu";
   const V = { n: 0, cpuHits: 0, agree: 0, tc: 0, tg: 0 };
   S.delegate = "CPU";
-  const timed = (lm, ts) => { const t0 = performance.now(); const r = lm.detectForVideo(video, ts); return [r, performance.now() - t0]; };
+  // both engines get the same downscaled copy of the frame: identical pixels for the GPU check,
+  // and in tests a full-resolution canvas found far fewer people than a ~960px one
+  const k = Math.min(1, 960 / Math.max(W, H));
+  const frame = document.createElement("canvas"); frame.width = Math.round(W * k); frame.height = Math.round(H * k);
+  const fctx = frame.getContext("2d");
+  const grab = () => { fctx.drawImage(video, 0, 0, frame.width, frame.height); return frame; };
+  const timed = (lm, ts, img) => { const t0 = performance.now(); const r = lm.detectForVideo(img, ts); return [r, performance.now() - t0]; };
   const detect = ts => {
     if (mode === "verify") {
-      const [rc, tc] = timed(engine.cpu, ts);
+      const img = grab();
+      const [rc, tc] = timed(engine.cpu, ts, img);
       let rg = null, tg = 0;
-      try { [rg, tg] = timed(engine.gpu, ts); } catch (e) { console.warn("GPU detect failed", e); S.gpuBad = true; mode = "cpu"; return rc; }
+      try { [rg, tg] = timed(engine.gpu, ts, img); } catch (e) { console.warn("GPU detect failed", e); S.gpuBad = true; mode = "cpu"; return rc; }
       V.n++; V.tc += tc; V.tg += tg;
       if (rc.landmarks && rc.landmarks.length) {
         V.cpuHits++;
@@ -497,10 +504,10 @@ async function extract(engine, info) {
       return rc;
     }
     if (mode === "gpu") {
-      try { return engine.gpu.detectForVideo(video, ts); }
+      try { return engine.gpu.detectForVideo(grab(), ts); }
       catch (e) { console.warn("GPU detect failed, switching to CPU", e); S.gpuBad = true; mode = "cpu"; S.delegate = "CPU"; }
     }
-    return engine.cpu.detectForVideo(video, ts);
+    return engine.cpu.detectForVideo(grab(), ts);
   };
   const modeTxt = () => mode === "verify" ? "GPU 확인 중" : mode === "gpu" ? "GPU 가속" : "CPU";
   const record = (mediaTime) => {

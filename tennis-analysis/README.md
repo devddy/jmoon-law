@@ -66,3 +66,10 @@ python analyze.py 내영상.mp4 --hand left -o 결과/  # 왼손잡이, 결과 �
 
 - `wasm/vision_wasm_internal.wasm`: `@mediapipe/tasks-vision@1.2.3` 패키지의 같은 파일
 - `models/pose_landmarker_{full,lite}.b64.txt`: MediaPipe 포즈 모델(.task)을 `base64 -w0`으로 바꾼 파일
+
+## 경기 분석 (웹, `web/match.html`)
+
+고정 카메라로 찍은 경기 영상에서 코트 네 모서리를 찍으면, 선수 위치를 위에서 본 코트 좌표로 바꿔
+히트맵, 이동 거리, 최고 속도, 구역별 시간, 네트 접근 횟수를 보여 줍니다. 먼 쪽 선수처럼 작게 보이는
+사람은 코트 영역을 확대한 타일로 찾고, 찾은 뒤에는 그 주변만 확대해 따라갑니다.
+페이지 옆에 스윙 분석기와 같은 `wasm/`, `models/pose_landmarker_full.b64.txt` 파일이 필요합니다.
