@@ -58,3 +58,11 @@ python analyze.py 내영상.mp4 --hand left -o 결과/  # 왼손잡이, 결과 �
 
 단일 카메라 영상으로 3D 자세를 추정하므로 각도에 수 도~십수 도의 오차가 있을 수 있습니다.
 라켓과 공은 추적하지 않아 임팩트 시점은 손목 속도로 추정합니다. 코멘트는 일반적인 코칭 기준에 따른 참고용입니다.
+
+## 웹 버전 (휴대폰용)
+
+`web/index.html`은 같은 분석을 브라우저에서 하는 페이지입니다. 영상은 기기 밖으로 나가지 않습니다.
+페이지 옆에 아래 파일을 함께 올려야 동작합니다(용량이 커서 저장소에는 넣지 않았습니다).
+
+- `wasm/vision_wasm_internal.wasm`: `@mediapipe/tasks-vision@1.2.3` 패키지의 같은 파일
+- `models/pose_landmarker_{full,lite}.b64.txt`: MediaPipe 포즈 모델(.task)을 `base64 -w0`으로 바꾼 파일
