@@ -204,11 +204,18 @@ footer.small a { color: var(--court); }
 
   <section aria-labelledby="s2" id="calib-sec" hidden>
     <h2 id="s2"><span class="step">2</span>코트 맞추기</h2>
-    <p class="sub">코트가 잘 보이는 장면으로 옮긴 뒤, 코트 바깥선의 네 모서리를 순서대로 눌러 주세요. 찍은 점은 끌어서 옮길 수 있고, 노란 선이 실제 코트 선과 겹치면 잘 맞은 거예요.</p>
+    <p class="sub">코트가 잘 보이는 장면으로 옮긴 뒤, 그림의 번호 순서대로 눌러 주세요. 찍은 점은 끌어서 옮길 수 있고, 노란 선이 실제 코트 선과 겹치면 잘 맞은 거예요. 카메라가 낮아 먼 쪽 베이스라인이 잘 안 보이면 '가까운 쪽 반'을 고르세요.</p>
     <div class="panel">
       <div class="opts">
         <div class="field">
-          <span class="lab" id="lines-l">찍을 선</span>
+          <span class="lab" id="cmode-l">찍을 점</span>
+          <div class="seg" role="group" aria-labelledby="cmode-l" id="cmode">
+            <button type="button" data-v="full" aria-pressed="true">코트 네 모서리</button>
+            <button type="button" data-v="near" aria-pressed="false">가까운 쪽 반</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="lab" id="lines-l">베이스라인 모서리</span>
           <div class="seg" role="group" aria-labelledby="lines-l" id="lines">
             <button type="button" data-v="doubles" aria-pressed="true">복식 바깥선</button>
             <button type="button" data-v="singles" aria-pressed="false">단식 선</button>
@@ -218,6 +225,10 @@ footer.small a { color: var(--court); }
           <label for="scrub">장면 고르기 <span class="num" id="scrub-v">0.0초</span></label>
           <input id="scrub" type="range" min="0" max="1" step="0.1" value="0">
         </div>
+        <div class="field">
+          <label for="lens">렌즈 휨 보정 <span class="num" id="lens-v">0</span></label>
+          <input id="lens" type="range" min="-20" max="80" step="1" value="0" style="width:100%;accent-color:var(--court)">
+        </div>
       </div>
       <div class="calib-top">
         <svg class="corner-guide" viewBox="0 0 92 62" aria-hidden="true">
@@ -226,8 +237,9 @@ footer.small a { color: var(--court); }
           <g font-family="Black Han Sans, sans-serif" font-size="11" fill="#16202b">
             <circle cx="6" cy="56" r="6" fill="var(--ball)"></circle><text x="6" y="60" text-anchor="middle">1</text>
             <circle cx="86" cy="56" r="6" fill="var(--ball)"></circle><text x="86" y="60" text-anchor="middle">2</text>
-            <circle cx="66" cy="8" r="6" fill="var(--ball)"></circle><text x="66" y="12" text-anchor="middle">3</text>
-            <circle cx="26" cy="8" r="6" fill="var(--ball)"></circle><text x="26" y="12" text-anchor="middle">4</text>
+            <line id="g-svc" x1="15" y1="44" x2="77" y2="44" stroke="#fff" stroke-width="1"></line>
+            <g id="g3"><circle cx="66" cy="8" r="6" fill="var(--ball)"></circle><text x="66" y="12" text-anchor="middle">3</text></g>
+            <g id="g4"><circle cx="26" cy="8" r="6" fill="var(--ball)"></circle><text x="26" y="12" text-anchor="middle">4</text></g>
           </g>
         </svg>
         <div class="prompt" id="prompt"><span class="pin">1</span><span>카메라에 가까운 베이스라인의 왼쪽 끝</span></div>
@@ -288,6 +300,7 @@ footer.small a { color: var(--court); }
         <div class="row" style="flex-wrap:nowrap"><span class="note">적게</span><input id="thr" type="range" min="1.2" max="3.6" step="0.1" value="2.0" style="flex:1;accent-color:var(--court);direction:rtl"><span class="note">많이</span></div>
       </div>
     </div>
+    <p class="note" id="blind-note" hidden></p>
     <div class="tbl-wrap"><table id="shot-tbl"></table></div>
     <h2>타점 지도</h2>
     <p class="sub">샷을 친 위치입니다. 점을 누르면 그 장면으로 이동합니다.</p>
@@ -313,7 +326,9 @@ footer.small a { color: var(--court); }
     <ul class="tips">
       <li>삼각대나 펜스 거치대로 <strong>카메라를 고정</strong>해 주세요. 찍는 동안 화면이 움직이면 위치가 틀어집니다.</li>
       <li>베이스라인 뒤 높은 곳에서 코트 전체가 보이게 찍는 게 가장 정확합니다.</li>
-      <li>코트 네 모서리가 화면 안에 들어와야 합니다. 옆이나 대각선 각도도 괜찮아요.</li>
+      <li>코트 네 모서리가 화면 안에 들어오는 게 가장 좋습니다. 옆이나 대각선 각도도 괜찮아요. 먼 쪽 베이스라인이 안 보이면 '가까운 쪽 반'으로 맞추세요.</li>
+      <li>광각·어안 렌즈도 됩니다. 가까운 베이스라인 가운데 표시를 한 번 더 찍으면 렌즈 휨을 맞춥니다.</li>
+      <li>카메라가 바닥 가까이 있으면 먼 쪽 선수가 아주 작게 보여 샷과 반응을 잴 수 없어요. 펜스 위쪽처럼 2m 이상 높이를 추천합니다.</li>
       <li>엔드를 바꾸면 선수 이름표가 반대로 붙습니다. 분석 구간을 엔드 체인지 전후로 나눠 주세요.</li>
     </ul>
     <footer class="small">카메라 한 대로 위치를 추정하므로 50cm 안팎의 오차가 있을 수 있습니다. 공은 아직 추적하지 않아 샷은 손목 움직임으로 추정합니다. 스윙 자세는 <a href="https://claude.ai/artifact/3hSYwqJJAhd52x6NTy9Ca2" target="_blank" rel="noopener">테니스 스윙 분석기</a>에서 볼 수 있어요.</footer>
@@ -332,7 +347,7 @@ const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[2
 
 const $ = s => document.querySelector(s);
 const video = $("#video"), overlay = $("#overlay"), octx = overlay.getContext("2d");
-const S = { file: null, mtype: "singles", lines: "doubles", pts: [], H: null, Hinv: null, W: 0, Hh: 0, duration: 0, tracks: [], samples: null, t0: 0, busy: false };
+const S = { k: 0, file: null, mtype: "singles", lines: "doubles", pts: [], H: null, Hinv: null, W: 0, Hh: 0, duration: 0, tracks: [], samples: null, t0: 0, busy: false };
 
 function segment(el, fn) {
   el.addEventListener("click", e => {
@@ -377,9 +392,67 @@ function inv3(m) {
   return [A / det, -(b * i - c * h) / det, (b * f - c * e) / det, B / det, (a * i - c * g) / det, -(a * f - c * d) / det, C / det, -(a * h - b * g) / det, (a * e - b * d) / det];
 }
 const apply = (m, [x, y]) => { const w = m[6] * x + m[7] * y + m[8]; return [(m[0] * x + m[1] * y + m[2]) / w, (m[3] * x + m[4] * y + m[5]) / w]; };
-const toImg = p => apply(S.H, p), toCourt = p => apply(S.Hinv, p);
+// Lens bend (fisheye / ultra-wide): one-parameter division model around the frame centre.
+// Taps and detections live in the bent image; the homography works on the straightened one.
+function lensR() { return Math.hypot(S.W, S.Hh) / 2; }
+// optical centre: a clip-on fisheye leaves a dark circular rim; fit a circle to it, else use the frame centre
+function findLensCentre(src) {
+  S.lc = [S.W / 2, S.Hh / 2];
+  const sc = Math.min(1, 320 / S.W), w = Math.round(S.W * sc), h = Math.round(S.Hh * sc);
+  const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  const cx = cv.getContext("2d", { willReadFrequently: true }); cx.drawImage(src, 0, 0, w, h);
+  const d = cx.getImageData(0, 0, w, h).data, lum = (x, y) => { const i = (y * w + x) * 4; return (d[i] + d[i + 1] + d[i + 2]) / 3; };
+  const pts = [];
+  for (let y = 0; y < h; y += 3) {
+    let L = 0; while (L < w && lum(L, y) < 30) L++;
+    let R = w - 1; while (R >= 0 && lum(R, y) < 30) R--;
+    if (L > 1 && L < w / 3) pts.push([L, y]);
+    if (R < w - 2 && R > w * 2 / 3) pts.push([R, y]);
+  }
+  for (let x = 0; x < w; x += 3) {
+    let T = 0; while (T < h && lum(x, T) < 30) T++;
+    let B = h - 1; while (B >= 0 && lum(x, B) < 30) B--;
+    if (T > 1 && T < h / 3) pts.push([x, T]);
+    if (B < h - 2 && B > h * 2 / 3) pts.push([x, B]);
+  }
+  const fit = P => {   // algebraic circle fit: x^2+y^2 = 2ax + 2by + c
+    let A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+    for (const [x, y] of P) { const r = [2 * x, 2 * y, 1], z = x * x + y * y; for (let i = 0; i < 3; i++) { b[i] += r[i] * z; for (let j = 0; j < 3; j++) A[i][j] += r[i] * r[j]; } }
+    const q = solve(A, b); return q ? [q[0], q[1], Math.sqrt(q[2] + q[0] * q[0] + q[1] * q[1])] : null;
+  };
+  let P = pts, c = null;
+  for (let it = 0; it < 3 && P.length >= 12; it++) {
+    c = fit(P); if (!c) return;
+    const res = P.map(([x, y]) => Math.abs(Math.hypot(x - c[0], y - c[1]) - c[2]));
+    const tol = Math.max(2, median(res) * 2.5);
+    P = P.filter((p, i) => res[i] <= tol);
+  }
+  if (!c || P.length < 12 || !Number.isFinite(c[2])) return;
+  const [ax, ay, r] = c;
+  if (r < 0.4 * w || r > 1.2 * Math.hypot(w, h) / 2 || Math.abs(ax - w / 2) > 0.2 * w || Math.abs(ay - h / 2) > 0.25 * h) return;
+  S.lc = [ax / sc, ay / sc];
+}
+function undistort([x, y]) {
+  if (!S.k) return [x, y];
+  const [cx, cy] = S.lc || [S.W / 2, S.Hh / 2];
+  const R = lensR(), dx = (x - cx) / R, dy = (y - cy) / R;
+  const f = Math.max(0.15, 1 + S.k * (dx * dx + dy * dy));
+  return [cx + (x - cx) / f, cy + (y - cy) / f];
+}
+function distort([x, y]) {
+  if (!S.k) return [x, y];
+  const [cx, cy] = S.lc || [S.W / 2, S.Hh / 2], R = lensR(), ux = (x - cx) / R, uy = (y - cy) / R, ru = Math.hypot(ux, uy);
+  if (ru < 1e-9) return [x, y];
+  // solve rd = ru * (1 + k rd^2) for the root nearest ru
+  const disc = 1 - 4 * S.k * ru * ru;
+  const rd = disc <= 0 ? 1 / (2 * S.k * ru) : (1 - Math.sqrt(disc)) / (2 * S.k * ru);
+  return [cx + ux / ru * rd * R, cy + uy / ru * rd * R];
+}
+const toImg = p => distort(apply(S.H, p)), toCourt = p => apply(S.Hinv, undistort(p));
 function cornerCourt() {
-  return S.lines === "doubles" ? [[0, 0], [CW, 0], [CW, CL], [0, CL]] : [[SGL, 0], [CW - SGL, 0], [CW - SGL, CL], [SGL, CL]];
+  const b = S.lines === "doubles" ? [[0, 0], [CW, 0]] : [[SGL, 0], [CW - SGL, 0]];
+  // near-half mode: the far pair is where the singles sidelines meet the near service line
+  return S.cmode === "near" ? [...b, [CW - SGL, NET - SVC], [SGL, NET - SVC]] : [...b, [b[1][0], CL], [b[0][0], CL]];
 }
 function isConvex(p) {
   let sign = 0;
@@ -400,10 +473,12 @@ function drawCourtLines(ctx, color, lw) {
   ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = "round";
   for (const [a, b] of COURT_LINES) {
     ctx.beginPath();
-    for (let k = 0; k <= 12; k++) { const p = toImg([a[0] + (b[0] - a[0]) * k / 12, a[1] + (b[1] - a[1]) * k / 12]); k ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+    for (let k = 0; k <= 24; k++) { const p = toImg([a[0] + (b[0] - a[0]) * k / 24, a[1] + (b[1] - a[1]) * k / 24]); k ? ctx.lineTo(...p) : ctx.moveTo(...p); }
     ctx.stroke();
   }
-  ctx.setLineDash([lw * 3, lw * 2]); ctx.beginPath(); ctx.moveTo(...toImg([-0.9, NET])); ctx.lineTo(...toImg([CW + 0.9, NET])); ctx.stroke();
+  ctx.setLineDash([lw * 3, lw * 2]); ctx.beginPath();
+  for (let k = 0; k <= 24; k++) { const p = toImg([-0.9 + (CW + 1.8) * k / 24, NET]); k ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -424,7 +499,7 @@ const seek = t => new Promise(res => {
 $("#file").addEventListener("change", async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   showError("");
-  S.file = f; S.pts = []; S.H = null;
+  S.file = f; S.pts = []; S.H = null; S.k = 0; $("#lens").value = 0; $("#lens-v").textContent = "0";
   $("#pick-title").textContent = "다른 영상 고르기";
   $("#pick-sub").textContent = `${f.name} · ${mb(f.size)}MB`;
   if (video.src) URL.revokeObjectURL(video.src);
@@ -439,6 +514,7 @@ $("#file").addEventListener("change", async e => {
   $("#calib-sec").hidden = false; $("#res-sec").hidden = true; $("#stats-sec").hidden = true;
   calib.width = S.W; calib.height = S.Hh;
   await grabFrame(Math.min(0.5, S.duration / 2));
+  findLensCentre(frameCanvas);
   updatePrompt();
   $("#calib-sec").scrollIntoView({ behavior: "smooth", block: "start" });
 });
@@ -457,23 +533,52 @@ async function grabFrame(t) {
 let scrubT;
 $("#scrub").addEventListener("input", e => { clearTimeout(scrubT); const t = +e.target.value; $("#scrub-v").textContent = `${t.toFixed(1)}초`; scrubT = setTimeout(() => grabFrame(t), 120); });
 segment($("#lines"), v => { S.lines = v; recalc(); });
-const PROMPTS = ["카메라에 가까운 베이스라인의 왼쪽 끝", "같은 베이스라인의 오른쪽 끝", "먼 쪽 베이스라인의 오른쪽 끝", "먼 쪽 베이스라인의 왼쪽 끝"];
+const PROMPTS = {
+  full: ["카메라에 가까운 베이스라인의 왼쪽 끝", "같은 베이스라인의 오른쪽 끝", "먼 쪽 베이스라인의 오른쪽 끝", "먼 쪽 베이스라인의 왼쪽 끝"],
+  near: ["카메라에 가까운 베이스라인의 왼쪽 끝", "같은 베이스라인의 오른쪽 끝", "가까운 서비스라인의 오른쪽 끝(단식 사이드라인과 만나는 곳)", "가까운 서비스라인의 왼쪽 끝"],
+};
+S.cmode = "full";
+function setGuide() {
+  const near = S.cmode === "near", pos = near ? [[72, 44], [20, 44]] : [[66, 8], [26, 8]];
+  ["#g3", "#g4"].forEach((id, k) => { const g = $(id); g.querySelector("circle").setAttribute("cx", pos[k][0]); g.querySelector("circle").setAttribute("cy", pos[k][1]); g.querySelector("text").setAttribute("x", pos[k][0]); g.querySelector("text").setAttribute("y", pos[k][1] + 4); });
+  $("#g-svc").style.display = near ? "" : "none";
+}
+setGuide();
+segment($("#cmode"), v => { S.cmode = v; setGuide(); recalc(); });
 function updatePrompt() {
   const n = S.pts.length;
   $("#prompt").innerHTML = n < 4
-    ? `<span class="pin">${n + 1}</span><span>${PROMPTS[n]}</span>`
-    : S.H ? `<span class="pin">✓</span><span>노란 선이 코트 선과 겹치는지 확인하고 분석을 시작하세요</span>`
-          : `<span class="pin">!</span><span>점의 순서가 꼬였어요. 처음부터 다시 찍어 주세요</span>`;
+    ? `<span class="pin">${n + 1}</span><span>${PROMPTS[S.cmode][n]}</span>`
+    : !S.H ? `<span class="pin">!</span><span>점의 순서가 꼬였어요. 처음부터 다시 찍어 주세요</span>`
+    : n === 4 ? `<span class="pin">5</span><span>노란 선이 코트 선과 겹치면 분석을 시작하세요. 광각·어안 렌즈라 선이 휘어 있다면, 가까운 베이스라인 가운데 표시를 눌러 주세요</span>`
+    : `<span class="pin">✓</span><span>렌즈 휨을 맞췄어요. 노란 선이 휘어진 코트 선과 겹치는지 확인하세요</span>`;
   $("#go").disabled = !S.H || S.busy;
 }
-function recalc() {
+function fitH() {
   S.H = S.Hinv = null;
-  if (S.pts.length === 4 && isConvex(S.pts)) {
-    const H = homography(cornerCourt(), S.pts);
+  const P = S.pts.slice(0, 4).map(undistort);
+  if (P.length === 4 && isConvex(P)) {
+    const H = homography(cornerCourt(), P);
     if (H) { S.H = H; S.Hinv = inv3(H); if (!S.Hinv) S.H = null; }
   }
+}
+// with a 5th tap on the near baseline centre mark, pick the lens bend that puts the mark where it was tapped
+function fitLens() {
+  const m = S.pts[4]; let best = S.k, be = Infinity;
+  for (let k = 0.3; k >= -0.9; k -= 0.005) {
+    S.k = k; fitH(); if (!S.H) continue;
+    const p = toImg([CW / 2, 0]), e = Math.hypot(p[0] - m[0], p[1] - m[1]);
+    if (e < be) { be = e; best = k; }
+  }
+  S.k = Math.round(best * 1000) / 1000;
+  $("#lens").value = Math.round(-S.k * 100); $("#lens-v").textContent = String(Math.round(-S.k * 100));
+}
+function recalc() {
+  if (S.pts.length === 5) fitLens();
+  fitH();
   updatePrompt(); drawCalib();
 }
+$("#lens").addEventListener("input", e => { S.k = -e.target.value / 100; $("#lens-v").textContent = e.target.value; if (S.pts.length === 5) S.pts.pop(); fitH(); updatePrompt(); drawCalib(); });
 let drag = -1, loupe = null;
 function drawCalib() {
   if (!frameCanvas.width) return;
@@ -488,7 +593,7 @@ function drawCalib() {
     cctx.fillStyle = "rgba(230,245,40,.95)"; cctx.strokeStyle = "#16202b"; cctx.lineWidth = s;
     cctx.beginPath(); cctx.arc(p[0], p[1], s * 7, 0, 7); cctx.fill(); cctx.stroke();
     cctx.fillStyle = "#16202b"; cctx.font = `400 ${s * 9}px "Black Han Sans", sans-serif`; cctx.textAlign = "center"; cctx.textBaseline = "middle";
-    cctx.fillText(String(i + 1), p[0], p[1] + s * 0.5);
+    cctx.fillText(i === 4 ? "C" : String(i + 1), p[0], p[1] + s * 0.5);
   });
   if (loupe) {
     const R = Math.round(S.W * 0.09), Z = 3, size = R * 2 * Z / 2;
@@ -507,14 +612,14 @@ calib.addEventListener("pointerdown", e => {
   if (!frameCanvas.width) return;
   const p = evPt(e), r = calib.getBoundingClientRect(), hit = 26 * S.W / r.width;
   drag = S.pts.findIndex(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < hit);
-  if (drag < 0 && S.pts.length < 4) { S.pts.push(p); drag = S.pts.length - 1; }
+  if (drag < 0 && (S.pts.length < 4 || (S.pts.length === 4 && S.H))) { S.pts.push(p); drag = S.pts.length - 1; }
   if (drag >= 0) { calib.setPointerCapture(e.pointerId); loupe = S.pts[drag]; recalc(); }
 });
 calib.addEventListener("pointermove", e => { if (drag < 0) return; S.pts[drag] = evPt(e); loupe = S.pts[drag]; recalc(); });
 const endDrag = () => { if (drag < 0) return; drag = -1; loupe = null; drawCalib(); };
 calib.addEventListener("pointerup", endDrag); calib.addEventListener("pointercancel", endDrag);
 $("#undo").addEventListener("click", () => { S.pts.pop(); recalc(); });
-$("#reset").addEventListener("click", () => { S.pts = []; recalc(); });
+$("#reset").addEventListener("click", () => { S.pts = []; S.k = 0; $("#lens").value = 0; $("#lens-v").textContent = "0"; recalc(); });
 
 // ---------- engine ----------
 async function fetchBytes(url, onP) {
@@ -559,26 +664,33 @@ const close = inst => { try { inst && inst.lm.close(); } catch {} };
 // tiles that sweep the half until a player is found, then a box that follows each found player.
 function ppmAt(c) { const a = toImg([c[0] - 0.5, c[1]]), b = toImg([c[0] + 0.5, c[1]]); return Math.hypot(b[0] - a[0], b[1] - a[1]); }
 function halfRegions() {
+  // tiles follow depth bands of each half, each sized for a person standing in that band; parts of the
+  // court that are off screen or behind a low camera are skipped
+  const wOf = c => S.H[6] * c[0] + S.H[7] * c[1] + S.H[8], w0 = Math.sign(wOf([CW / 2, NET]));
+  const inView = c => {
+    if (Math.sign(wOf(c)) !== w0) return false;
+    const p = toImg(c); return p[0] > -0.05 * S.W && p[0] < 1.05 * S.W && p[1] > -0.05 * S.Hh && p[1] < 1.05 * S.Hh;
+  };
   const out = [];
   for (const [ya, yb] of [[-6, NET + 1], [NET - 1, CL + 6]]) {
-    const pts = [[-3, ya], [CW + 3, ya], [CW + 3, yb], [-3, yb]].map(toImg);
-    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-    let x0 = Math.max(0, Math.min(...xs)), x1 = Math.min(S.W, Math.max(...xs)), y0 = Math.min(...ys), y1 = Math.min(S.Hh, Math.max(...ys));
-    const ppmFar = Math.min(ppmAt([CW / 2, ya]), ppmAt([CW / 2, yb]));
-    y0 = Math.max(0, y0 - 2.4 * ppmFar);
-    if (x1 - x0 < 20 || y1 - y0 < 20 || !Number.isFinite(ppmFar)) { out.push(null); continue; }
-    // a person shorter than ~1/6 of the frame height is hard to find on the full frame
-    const bodyPx = 1.8 * ppmFar;
-    if (bodyPx > S.Hh / 6) { out.push(null); continue; }
-    const side = Math.max(96, Math.min(Math.min(S.W, S.Hh), 5.5 * ppmFar));
-    const tiles = [];
-    const nx = Math.max(1, Math.ceil((x1 - x0 - side) / (side * 0.75)) + 1), ny = Math.max(1, Math.ceil((y1 - y0 - side) / (side * 0.75)) + 1);
-    for (let iy = 0; iy < ny; iy++) for (let ix = 0; ix < nx; ix++) {
-      const tx = nx === 1 ? (x0 + x1 - side) / 2 : x0 + (x1 - x0 - side) * ix / (nx - 1);
-      const ty = ny === 1 ? (y0 + y1 - side) / 2 : y0 + (y1 - y0 - side) * iy / (ny - 1);
-      tiles.push(clampBox([tx, ty, side, side]));
+    const tiles = []; let minPpm = Infinity;
+    for (let y = ya; y <= yb + 1e-9; y += 2.5) {
+      const row = []; for (let x = -3; x <= CW + 3; x += 1) if (inView([x, y])) row.push([x, y]);
+      if (row.length < 2) continue;
+      const ppm = ppmAt(row[row.length >> 1]); if (!Number.isFinite(ppm) || ppm <= 0) continue;
+      minPpm = Math.min(minPpm, ppm);
+      const side = Math.max(96, Math.min(Math.min(S.W, S.Hh), 5.5 * ppm));
+      const P = row.map(toImg), fy = P.reduce((a, p) => a + p[1], 0) / P.length;
+      const x0 = Math.max(0, Math.min(...P.map(p => p[0])) - side * 0.3), x1 = Math.min(S.W, Math.max(...P.map(p => p[0])) + side * 0.3);
+      const n = Math.max(1, Math.ceil((x1 - x0 - side) / (side * 0.75)) + 1);
+      for (let k = 0; k < n; k++) {
+        const tx = n === 1 ? (x0 + x1 - side) / 2 : x0 + (x1 - x0 - side) * k / (n - 1);
+        const b = clampBox([tx, fy - 0.95 * ppm - side / 2, side, side]);
+        const dup = tiles.some(q => { const ix = Math.max(0, Math.min(q[0] + q[2], b[0] + b[2]) - Math.max(q[0], b[0])), iy = Math.max(0, Math.min(q[1] + q[3], b[1] + b[3]) - Math.max(q[1], b[1])); return ix * iy > 0.6 * Math.min(q[2] * q[3], b[2] * b[3]); });
+        if (!dup) tiles.push(b);
+      }
     }
-    out.push({ tiles, next: 0 });
+    out.push(tiles.length ? { tiles, next: 0, small: 1.8 * minPpm <= S.Hh / 6 } : null);
   }
   return out;
 }
@@ -639,7 +751,8 @@ function detectFrame(E, regions, t) {
   });
   // keep people on/near the court, merge duplicates found by several passes
   const kept = [];
-  for (const p of people.filter(p => inPlayArea(p.court)).sort((a, b) => b.vis - a.vis)) {
+  // low-visibility hits are mostly ghosts (floor text, shadows); they must not count as known players
+  for (const p of people.filter(p => inPlayArea(p.court) && p.vis >= 0.3).sort((a, b) => b.vis - a.vis)) {
     if (kept.some(q => Math.hypot(q.court[0] - p.court[0], q.court[1] - p.court[1]) < 0.9)) continue;
     kept.push(p);
   }
@@ -663,7 +776,7 @@ async function buildEngine(t0, t1, regions) {
     let hits = 0, agree = 0, tc = 0, tg = 0, calls = 0, failed = false;
     // compare on the same images the real pass uses: the full frame and the close-up tiles
     const imgs = [];
-    const tiles = regions.filter(Boolean).flatMap(R => R.tiles);
+    const all = regions.filter(Boolean).flatMap(R => R.tiles), tiles = all.filter((_, i) => i % Math.ceil(all.length / 6) === 0);
     for (let k = 0; k < 4 && !failed; k++) {
       await seek(t0 + (t1 - t0) * (k + 0.5) / 4);
       setProgress("GPU 확인 중", k / 4, `${k + 1} / 4`);
@@ -875,21 +988,24 @@ function kinematics(tr, samples) {
   for (let i = 1; i < n; i++) {
     const p = tr.raw[i], q = tr.raw[i - 1], dt = samples[i].t - samples[i - 1].t;
     if (!p || !q || !(dt > 0) || dt > 3 / SR) continue;
+    if (Math.hypot(p.court[0] - q.court[0], p.court[1] - q.court[1]) > 1.8) continue;   // a jump to another person
     const hp = midPt(p.kp, 23, 24), hq = midPt(q.kp, 23, 24), b = Math.max(tr.bp[i], 0.7 * tr.bpMed);
     let best = 0;
     for (const j of [15, 16]) {
       const s = Math.hypot((p.kp[j * 2] - hp[0]) - (q.kp[j * 2] - hq[0]), (p.kp[j * 2 + 1] - hp[1]) - (q.kp[j * 2 + 1] - hq[1])) / b / dt;
       if (s > best) { best = s; tr.fastWrist[i] = j; }
     }
-    v[i] = best;       // body heights per second
+    v[i] = best < 15 ? best : NaN;       // body heights per second; beyond ~15 is a keypoint glitch
   }
   tr.wv = v.map((x, i) => median([v[i - 1], x, v[i + 1]]));
+  // wrists of a player under ~60px tall are mostly noise; their swings are not counted
+  tr.measurable = tr.bpMed >= 60;
   tr.cands = [];
   for (let i = 0; i < n; i++) {
     const x = tr.wv[i]; if (!(x >= 1)) continue;
     let peak = true;
     for (let j = Math.max(0, i - SHOT.peakWin); j <= Math.min(n - 1, i + SHOT.peakWin); j++) if (j !== i && (tr.wv[j] > x || (tr.wv[j] === x && j < i))) peak = false;
-    if (peak) tr.cands.push({ i, t: samples[i].t, v: x });
+    if (peak && tr.measurable) tr.cands.push({ i, t: samples[i].t, v: x });
   }
   // split-step signal: how far the foot sits above where the smoothed track says the ground is (image px / body px)
   tr.hop = tr.raw.map((p, i) => {
@@ -903,12 +1019,15 @@ function selectShots(thr) {
   const C = [];
   S.tracks.forEach((tr, k) => { for (const c of tr.cands) if (c.v >= thr) C.push({ ...c, k, side: tr.side }); });
   C.sort((a, b) => a.t - b.t);
+  // if one side of the net cannot be measured, the same side may hit twice in a row (one return unseen)
+  const blind = [0, 1].map(sd => !S.tracks.some(t => t.side !== sd && t.measurable));
+  const ok = (p, c) => { const g = C[c].t - C[p].t; return C[p].side !== C[c].side ? g >= SHOT.minGap : blind[C[c].side] && g >= 1.0; };
   const f = new Float64Array(C.length), prev = new Int32Array(C.length).fill(-1);
   let ptr = 0, oldVal = 0, oldIdx = -1;
   for (let c = 0; c < C.length; c++) {
     while (ptr < c && C[c].t - C[ptr].t > SHOT.maxGap) { if (f[ptr] > oldVal) { oldVal = f[ptr]; oldIdx = ptr; } ptr++; }
     let base = oldVal, from = oldIdx;
-    for (let p = ptr; p < c; p++) if (C[p].side !== C[c].side && C[c].t - C[p].t >= SHOT.minGap && f[p] > base) { base = f[p]; from = p; }
+    for (let p = ptr; p < c; p++) if (ok(p, c) && f[p] > base) { base = f[p]; from = p; }
     f[c] = C[c].v - thr + base; prev[c] = from;
   }
   let end = -1, bv = 0;
@@ -922,10 +1041,10 @@ function shotKind(tr, i, first) {
   let p = tr.raw[i];
   for (const d of [-1, 1, -2]) if (!p) p = tr.raw[i + d];
   if (!p) return "FH";
-  const R = domHand(tr) === "R", w = R ? 16 : 15, ds = R ? 12 : 11, os = R ? 11 : 12;
+  const R = domHand(tr) === "R", w = R ? 16 : 15, el = R ? 14 : 13, ds = R ? 12 : 11, os = R ? 11 : 12;
   const b = Number.isFinite(tr.bp[i]) ? Math.max(tr.bp[i], 0.7 * tr.bpMed) : tr.bpMed;
   let over = false;   // racket hand clearly above the head around contact
-  for (let j = i - 2; j <= i + 1; j++) { const q = tr.raw[j]; if (q && q.kp[w * 2 + 1] < q.kp[1] - 0.08 * b) over = true; }
+  for (let j = i - 2; j <= i + 1; j++) { const q = tr.raw[j]; if (q && q.kp[w * 2 + 1] < q.kp[1] - 0.1 * b && q.kp[el * 2 + 1] < q.kp[ds * 2 + 1]) over = true; }
   const depth = tr.side === 0 ? tr.y[i] : CL - tr.y[i];
   if (over) return first && depth < 1.2 ? "SV" : "OH";
   if (depth >= NET - SVC + 1.0) return "VO";
@@ -967,6 +1086,9 @@ function analyzePlay() {
     r.shots.forEach(s => { s.rally = r; });
   });
   S.play = { rallies, shots: rallies.flatMap(r => r.shots) };
+  const tiny = T.filter(t => !t.measurable).map(t => t.name);
+  $("#blind-note").hidden = !tiny.length;
+  $("#blind-note").textContent = tiny.length ? `선수 ${tiny.join(", ")}는 화면에서 너무 작게 보여(키 60픽셀 미만) 샷과 반응을 재지 않았어요. 랠리는 보이는 선수의 샷만으로 나눴습니다. 카메라를 더 높이 두면 먼 쪽 선수도 잴 수 있어요.` : "";
   movementQuality();
   renderHands(); renderShotTable(); renderShotMaps(); renderRallies(); renderMove();
   lastIdx = -2;
@@ -984,7 +1106,7 @@ function movementQuality() {
   for (const r of rallies) r.shots.forEach((s, m) => {
     const H = T[s.k], next = r.shots[m + 1];
     // recovery of the hitter by the time the opponent hits back
-    if (next && T[next.k].side !== H.side) {
+    if (next && T[next.k].side !== H.side && H.measurable) {
       const xc = H.mq.xc, dHit = Math.abs(H.x[s.i] - xc), dNext = Math.abs(H.x[next.i] - xc);
       if (Number.isFinite(dHit) && Number.isFinite(dNext)) {
         H.mq.center.push(dNext);
@@ -993,7 +1115,7 @@ function movementQuality() {
     }
     // reaction and split step of everyone on the other side
     for (const O of T) {
-      if (O.side === H.side) continue;
+      if (O.side === H.side || !O.measurable) continue;   // tiny players' speeds are too noisy to time
       const v0 = O.speed[s.i];
       if (Number.isFinite(v0) && v0 < 1.2) {
         for (let j = s.i + 1; j < Math.min(n - 1, s.i + 1.2 * SR); j++) if (O.speed[j] >= 1.5 && O.speed[j + 1] >= 1.5) { O.mq.react.push(smp[j].t - s.t); break; }
@@ -1033,6 +1155,7 @@ const dot = color => `<span style="display:inline-block;width:10px;height:10px;b
 
 function renderHands() {
   $("#hands").innerHTML = S.tracks.map((tr, k) => {
+    if (!tr.measurable) return "";
     const h = S.hands[tr.name] || "auto";
     const b = (v, t) => `<button type="button" data-v="${v}" aria-pressed="${h === v}">${t}</button>`;
     return `<div class="field"><span class="lab" id="hand-l${k}">선수 ${tr.name} 라켓 손</span><div class="seg" role="group" aria-labelledby="hand-l${k}" data-name="${tr.name}">${b("auto", `자동(${tr.autoHand === "L" ? "왼손" : "오른손"})`)}${b("R", "오른손")}${b("L", "왼손")}</div></div>`;
@@ -1049,7 +1172,7 @@ function renderShotTable() {
   const of = k => sh.filter(s => s.k === k);
   const depthTxt = d => !Number.isFinite(d) ? "–" : d < 0 ? `${f1(-d)} m<small>베이스라인 뒤</small>` : `${f1(d)} m<small>베이스라인 안</small>`;
   const rows = [
-    ["샷 수", k => `${of(k).length}번`],
+    ["샷 수", k => T[k].measurable ? `${of(k).length}번` : `–<small>작게 보여 재지 않음</small>`],
     ...KORDER.map(K => [`${shapeSvg(KINDS[K].shape, KINDS[K].color).replace("<svg", `<svg style="width:12px;height:12px;margin-right:5px;vertical-align:-1px"`)}${KINDS[K].name}`, k => { const a = of(k), c = a.filter(s => s.kind === K).length; return c ? `${c}번<small>${Math.round(c / a.length * 100)}%</small>` : "–"; }]),
     ["평균 타점 위치", k => depthTxt(mean(of(k).map(s => s.depth)))],
     ["베이스라인 안에서 친 비율", k => { const a = of(k).filter(s => Number.isFinite(s.depth)); return a.length ? `${Math.round(a.filter(s => s.depth >= 0).length / a.length * 100)}%` : "–"; }],
