@@ -18,6 +18,10 @@
   --ball: #a9b800;
   --ball-soft: rgba(196, 214, 0, .22);
   --warn: #a45f00;
+  --good: #1d8656;
+  --fair: #b07800;
+  --bad: #c4372a;
+  --ghost: #1f8fe0;
   --s-elbow: #2456a4;
   --s-shoulder: #8657c2;
   --s-knee: #1d8656;
@@ -33,14 +37,14 @@
   :root:not([data-theme="light"]) {
     --bg: #0d1520; --surface: #142030; --sunk: #0f1a28; --ink: #e7ecf1; --muted: #93a1b0; --line: #24344a;
     --court: #6c9fff; --court-deep: #163463; --on-court: #ffffff; --ball: #dcea3a; --ball-soft: rgba(220, 234, 58, .16);
-    --warn: #f0a640; --s-elbow: #6c9fff; --s-shoulder: #b493f0; --s-knee: #4cc48a; --s-knee2: #2f7d58;
+    --warn: #f0a640; --good: #4cc48a; --fair: #f0b840; --bad: #ff7262; --ghost: #7cc4ff; --s-elbow: #6c9fff; --s-shoulder: #b493f0; --s-knee: #4cc48a; --s-knee2: #2f7d58;
     --s-sep: #f0a04a; --s-wrist: #ff7262; --grid: rgba(231, 236, 241, .08); color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0d1520; --surface: #142030; --sunk: #0f1a28; --ink: #e7ecf1; --muted: #93a1b0; --line: #24344a;
   --court: #6c9fff; --court-deep: #163463; --on-court: #ffffff; --ball: #dcea3a; --ball-soft: rgba(220, 234, 58, .16);
-  --warn: #f0a640; --s-elbow: #6c9fff; --s-shoulder: #b493f0; --s-knee: #4cc48a; --s-knee2: #2f7d58;
+  --warn: #f0a640; --good: #4cc48a; --fair: #f0b840; --bad: #ff7262; --ghost: #7cc4ff; --s-elbow: #6c9fff; --s-shoulder: #b493f0; --s-knee: #4cc48a; --s-knee2: #2f7d58;
   --s-sep: #f0a04a; --s-wrist: #ff7262; --grid: rgba(231, 236, 241, .08); color-scheme: dark;
 }
 
@@ -123,10 +127,46 @@ h2 { font: 700 18px/1.3 var(--f-body); margin: 0; text-wrap: balance; }
 .metrics div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px dashed var(--line); padding-block: 2px; }
 .metrics dt { color: var(--muted); }
 .metrics dd { margin: 0; font-family: var(--f-num); font-variant-numeric: tabular-nums; }
-.tips { margin: 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 3px; }
-.tips li.ok { list-style: "✓  "; color: var(--muted); }
+.card { grid-template-columns: 120px minmax(0, 1fr); align-items: start; }
+.card .head { display: grid; gap: 6px; min-width: 0; }
+.card .full { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
+.score { font: 500 13px var(--f-num); padding: 2px 8px; border-radius: 99px; border: 1px solid currentColor; }
+.score.good { color: var(--good); } .score.fair { color: var(--fair); } .score.poor { color: var(--bad); }
+.refbadge { font-size: 12px; font-weight: 700; color: var(--ghost); border: 1px dashed var(--ghost); border-radius: 6px; padding: 1px 6px; }
+.cmp { margin: 0; font-size: 13px; color: var(--muted); }
+.cmp b { color: var(--ghost); font-weight: 700; }
+.checks { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line); }
+.chk { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 2px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.chk .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); }
+.chk.good .dot { background: var(--good); } .chk.fair .dot { background: var(--fair); } .chk.poor .dot { background: var(--bad); }
+.chk .lbl { min-width: 0; }
+.chk .lbl small { display: block; font-size: 11px; color: var(--muted); letter-spacing: .04em; line-height: 1.3; }
+.chk .val { font: 500 13px var(--f-body); font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.chk .st { font-size: 12px; font-weight: 700; min-width: 4.6em; text-align: right; }
+.chk.good .st { color: var(--good); } .chk.fair .st { color: var(--fair); } .chk.poor .st { color: var(--bad); } .chk.na .st { color: var(--muted); font-weight: 500; }
+.chk .note { grid-column: 2 / -1; font-size: 12px; color: var(--muted); }
+.drill { grid-column: 2 / -1; font-size: 13.5px; }
+.drill summary { cursor: pointer; color: var(--court); font-weight: 700; font-size: 13px; padding-block: 2px; }
+.drill p { margin: 4px 0; }
+.drill ol, .fcard ol { margin: 4px 0 2px; padding-left: 20px; display: grid; gap: 3px; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.acts .btn { margin-top: 0; }
+.focus { display: grid; gap: 12px; }
+.fcard { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 12px; padding: 14px 16px; display: grid; gap: 6px; font-size: 14px; }
+.fcard.fair { border-left-color: var(--fair); }
+.fcard.allgood { border-left-color: var(--good); }
+.fcard header { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.fcard h3 { margin: 0; font-size: 16px; }
+.fcard .rank { font: 400 22px/1 var(--f-display); color: var(--court); }
+.fcard .cnt { font-size: 12.5px; color: var(--muted); }
+.fcard p { margin: 0; }
+.jump { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; color: var(--muted); }
+.jump button { border: 1px solid var(--line); background: var(--sunk); color: var(--ink); border-radius: 8px; padding: 3px 10px; font: 500 13px var(--f-num); cursor: pointer; }
+.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; cursor: pointer; }
+.toggle input { accent-color: var(--ghost); width: 18px; height: 18px; }
+.toggle i { display: inline-block; width: 18px; border-top: 3px dashed var(--ghost); }
 .card button { margin-top: 8px; }
-@media (max-width: 480px) { .card { grid-template-columns: 96px minmax(0, 1fr); } .metrics { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 480px) { .card { grid-template-columns: 88px minmax(0, 1fr); } .metrics { grid-template-columns: minmax(0, 1fr); } }
 .example-badge { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
 
 /* Charts */
@@ -175,6 +215,14 @@ footer.small { font-size: 12.5px; color: var(--muted); }
             <button type="button" data-v="full" aria-pressed="true">정확하게</button>
           </div>
         </div>
+        <div class="field">
+          <span class="lab" id="v-l">촬영 방향</span>
+          <div class="seg" role="group" aria-labelledby="v-l" id="view">
+            <button type="button" data-v="side" aria-pressed="true">옆</button>
+            <button type="button" data-v="back" aria-pressed="false">뒤</button>
+            <button type="button" data-v="front" aria-pressed="false">앞</button>
+          </div>
+        </div>
       </div>
       <button class="btn" id="go" type="button" disabled>분석 시작</button>
       <p class="note" id="dl-note">처음 한 번은 분석 엔진과 모델(약 27MB, 빠르게 모드는 22MB)을 받습니다. 와이파이에서 시작하는 걸 권해요.</p>
@@ -203,12 +251,19 @@ footer.small { font-size: 12.5px; color: var(--muted); }
         <button class="btn ghost" type="button" id="next-sw">다음 스윙 ▶</button>
       </div>
     </div>
+    <label class="toggle" for="ghost"><input id="ghost" type="checkbox" checked><i aria-hidden="true"></i>같은 샷의 기준 스윙 겹쳐 보기</label>
     <div class="readout" aria-live="off">
       <div><b id="r-elbow">–</b><span>팔꿈치 각도</span></div>
       <div><b id="r-knee">–</b><span>무릎 각도(더 굽힌 쪽)</span></div>
       <div><b id="r-sep">–</b><span>어깨-골반 꼬임</span></div>
       <div><b id="r-speed">–</b><span>손목 속도(키/초)</span></div>
     </div>
+  </section>
+
+  <section id="focus-sec" aria-labelledby="focus-h" hidden>
+    <h2 id="focus-h">교정 포인트</h2>
+    <p class="sub" id="focus-sub"></p>
+    <div class="focus" id="focus"></div>
   </section>
 
   <section id="swings-sec" aria-labelledby="swings-h">
@@ -218,6 +273,9 @@ footer.small { font-size: 12.5px; color: var(--muted); }
       <article class="card">
         <svg class="ph" viewBox="0 0 100 100" role="img" aria-label="예시 포핸드 자세">
           <rect width="100" height="100" fill="var(--sunk)"></rect>
+          <g stroke="var(--ghost)" stroke-width="2.5" stroke-dasharray="4 3" stroke-linecap="round" fill="none" opacity=".9">
+            <path d="M46 30 L60 31 L57 57 L46 56 Z"></path><path d="M60 31 L74 38 L88 34"></path><path d="M46 56 L37 73 L32 90"></path><path d="M57 57 L66 72 L69 90"></path>
+          </g>
           <g stroke="var(--s-knee)" stroke-width="3" stroke-linecap="round" fill="none">
             <path d="M44 30 L58 30 L56 56 L45 56 Z"></path>
             <path d="M45 56 L38 72 L34 90"></path>
@@ -225,21 +283,23 @@ footer.small { font-size: 12.5px; color: var(--muted); }
             <path d="M44 30 L33 40 L36 50"></path>
           </g>
           <g stroke="var(--s-sep)" stroke-width="3.5" stroke-linecap="round" fill="none">
-            <path d="M58 30 L71 36 L82 30"></path>
+            <path d="M58 30 L68 39 L80 36"></path>
           </g>
           <circle cx="51" cy="20" r="6" fill="none" stroke="var(--s-knee)" stroke-width="3"></circle>
-          <circle cx="86" cy="27" r="3" fill="var(--ball)"></circle>
-          <text x="66" y="46" font-size="8" fill="var(--ink)" font-family="IBM Plex Mono, monospace">142</text>
+          <circle cx="86" cy="31" r="3" fill="var(--ball)"></circle>
         </svg>
-        <div>
+        <div class="head">
           <h3><span class="idx">1</span>포핸드<span class="tag">추정</span><span class="t num">3.40초</span><span class="example-badge">예시</span></h3>
-          <dl class="metrics">
-            <div><dt>임팩트 팔꿈치</dt><dd>142°</dd></div>
-            <div><dt>준비 때 무릎</dt><dd>128°</dd></div>
-            <div><dt>최대 꼬임</dt><dd>34°</dd></div>
-            <div><dt>타점 높이</dt><dd>0.62</dd></div>
-          </dl>
-          <ul class="tips"><li class="ok">측정한 기준에서 특이점이 없습니다.</li></ul>
+          <div><span class="score fair">64점</span></div>
+          <p class="cmp"><b>기준 #3</b> 스윙과 비교: 팔꿈치 18° 더 접힘 · 어깨 12° 덜 돌림</p>
+        </div>
+        <div class="full">
+          <ul class="checks">
+            <li class="chk good"><span class="dot"></span><span class="lbl"><small>테이크백</small>어깨 회전(유닛 턴)</span><span class="val">56°</span><span class="st">좋음</span></li>
+            <li class="chk fair"><span class="dot"></span><span class="lbl"><small>테이크백</small>무릎 굽힘</span><span class="val">148°</span><span class="st">보통</span></li>
+            <li class="chk poor"><span class="dot"></span><span class="lbl"><small>임팩트</small>몸 앞 타점</span><span class="val">몸 뒤 약 6cm</span><span class="st">교정 필요</span>
+              <details class="drill"><summary>교정 방법 보기</summary><p>타점이 몸 앞에 있어야 체중이 공에 실리고 방향을 조절하기 쉬워요.</p></details></li>
+          </ul>
         </div>
       </article>
     </div>
@@ -292,7 +352,7 @@ const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[2
 
 const $ = s => document.querySelector(s);
 const video = $("#video"), overlay = $("#overlay"), octx = overlay.getContext("2d");
-const S = { file: null, hand: "right", quality: "full", minSpeed: 3, vision: null, wasmBlobUrl: null, landmarker: null, landmarkerQ: null, D: null, M: null, swings: [], busy: false };
+const S = { file: null, hand: "right", view: "side", ref: {}, ghost: true, quality: "full", minSpeed: 3, vision: null, wasmBlobUrl: null, landmarker: null, landmarkerQ: null, D: null, M: null, swings: [], busy: false };
 
 // ---------- small UI helpers ----------
 function segment(el, onChange) {
@@ -530,7 +590,7 @@ function computeMetrics(D, hand) {
   };
   const yaw = (l, r) => Math.atan2(r[2] - l[2], r[0] - l[0]) * 180 / Math.PI;
   const F = () => new Float64Array(N);
-  const M = { elbow: F(), shoulder: F(), kneeD: F(), kneeO: F(), sep: F(), speed: F(), contact: F(), side: F(), fps, N };
+  const M = { elbow: F(), shoulder: F(), kneeD: F(), kneeO: F(), sep: F(), speed: F(), contact: F(), side: F(), shYaw: F(), fps, N };
   const lens = [];
   for (let i = 0; i < N; i++) {
     const ms = [(p2(i, 11)[0] + p2(i, 12)[0]) / 2, (p2(i, 11)[1] + p2(i, 12)[1]) / 2];
@@ -545,7 +605,8 @@ function computeMetrics(D, hand) {
     M.shoulder[i] = ang(w3(i, J.Hp), w3(i, J.S), w3(i, J.E));
     M.kneeD[i] = ang(w3(i, J.Hp), w3(i, J.K), w3(i, J.A));
     M.kneeO[i] = ang(w3(i, J.oH), w3(i, J.oK), w3(i, J.oA));
-    const s = yaw(w3(i, 11), w3(i, 12)) - yaw(w3(i, 23), w3(i, 24));
+    M.shYaw[i] = yaw(w3(i, 11), w3(i, 12));
+    const s = M.shYaw[i] - yaw(w3(i, 23), w3(i, 24));
     M.sep[i] = Math.abs(((s + 180) % 360 + 360) % 360 - 180);
     const wr = p2(i, J.Wr);
     if (i > 0) { const pw = p2(i - 1, J.Wr); raw[i] = Math.hypot(wr[0] - pw[0], wr[1] - pw[1]) * fps / body; }
@@ -556,6 +617,7 @@ function computeMetrics(D, hand) {
     M.side[i] = ((wr[0] - ms[0]) * sv[0] + (wr[1] - ms[1]) * sv[1]) / (sv[0] * sv[0] + sv[1] * sv[1] + 1e-9);
   }
   M.speed = smooth1d(raw, Math.max(3, Math.round(fps * 0.05) | 1));
+  M.body = body;
   return M;
 }
 
@@ -580,22 +642,146 @@ function detectSwings(M, minSpeed, minGapS = 1.0) {
       elbow: M.elbow[f], shoulder: M.shoulder[f], contact: ch,
       knee: Math.min(minIn(M.kneeD, s, f), minIn(M.kneeO, s, f)), sep: maxIn(M.sep, s, f),
     };
-    sw.tips = feedback(sw);
+    Object.assign(sw, evaluateSwing(sw, S.D, M, S.view, S.hand));
     return sw;
   });
 }
-function feedback(s) {
-  const t = [];
-  if (s.stroke === "서브/스매시") {
-    if (s.elbow < 150) t.push(`임팩트 때 팔꿈치가 ${Math.round(s.elbow)}°로 덜 펴졌어요. 가장 높은 타점에서 팔을 쭉 뻗어 치는지 확인해 보세요.`);
-    if (s.knee > 150) t.push(`트로피 자세에서 무릎이 ${Math.round(s.knee)}°까지만 굽혀졌어요. 더 굽혔다가 밀어 올리면 파워에 도움이 됩니다.`);
+// ---------- coaching: phases, checklist, drills ----------
+const P2 = (D, i, j) => [D.img[(i * NJ + j) * 2] * D.W, D.img[(i * NJ + j) * 2 + 1] * D.H];
+const W3 = (D, i, j) => { const k = (i * NJ + j) * 3; return [D.world[k], D.world[k + 1], D.world[k + 2]]; };
+const mid = (a, b) => a.map((v, k) => (v + b[k]) / 2);
+const angDiff = (a, b) => Math.abs((((a - b) + 180) % 360 + 360) % 360 - 180);
+const STATUS_TXT = { good: "좋음", fair: "보통", poor: "교정 필요", na: "측정 안 함" };
+const SCORE = { good: 2, fair: 1, poor: 0 };
+const PHASES = { ground: ["테이크백", "임팩트", "팔로스루"], serve: ["트로피", "임팩트", "팔로스루"] };
+function grade(v, good, fair, higherBetter = true) {
+  if (!Number.isFinite(v)) return "na";
+  return higherBetter ? (v >= good ? "good" : v >= fair ? "fair" : "poor") : (v <= good ? "good" : v <= fair ? "fair" : "poor");
+}
+
+const DRILLS = {
+  turn: {
+    why: "어깨를 충분히 돌려야 몸통 회전으로 공을 칠 수 있어요. 팔로만 치면 힘이 덜 실리고 팔꿈치와 손목에 부담이 갑니다.",
+    steps: ["라켓 없이 양손을 라켓 목에 모으고 준비 자세로 섭니다.", "발은 그대로 두고 어깨만 돌려 앞쪽 어깨가 턱 아래로 오게 합니다. 등이 네트 쪽을 살짝 보일 정도가 목표예요.", "그 자세로 2초 멈췄다가 스윙합니다. 10회 × 3세트."],
+  },
+  knee: {
+    why: "무릎을 굽혀 자세를 낮추면 공 높이에 눈을 맞추기 쉽고, 다리에서 만든 힘을 위로 밀어 올리며 칠 수 있어요.",
+    steps: ["의자 앞에 서서 엉덩이가 의자에 닿을 듯 말 듯 낮춥니다.", "그 높이를 유지한 채 섀도 스윙을 합니다. 스윙 중에 머리 높이가 변하지 않게 해 보세요.", "10회 × 3세트. 익숙해지면 공을 치면서 같은 높이를 유지합니다."],
+  },
+  spacing: {
+    why: "임팩트 때 팔이 너무 접혀 있으면 공이 몸에 붙어 있다는 뜻이에요. 스윙이 막히고 라켓 면이 흔들리기 쉽습니다.",
+    steps: ["임팩트 자세에서 팔과 몸 사이에 주먹 두 개 정도 공간이 있는지 거울로 확인합니다.", "파트너가 손으로 던져 주는 공을, 공 쪽으로 다가가지 말고 한 발 비켜서며 칩니다.", "공이 올 때 '작은 스텝 두세 번'으로 거리를 맞추는 연습을 합니다."],
+  },
+  front: {
+    why: "타점이 몸 앞에 있어야 체중이 공에 실리고 방향을 조절하기 쉬워요. 늦게 맞으면 공이 짧거나 옆으로 샙니다.",
+    steps: ["앞발보다 한 뼘 앞에 공이나 콘을 두고, 그 위치에서 임팩트 자세로 3초 멈춥니다.", "공을 칠 때는 바운드 직후 '하나'에 테이크백을 끝내 둡니다. 늦게 맞는 이유는 대개 준비가 늦어서예요.", "섀도 스윙 10회 후 실제 공 10개를 칩니다."],
+  },
+  finish: {
+    why: "끝까지 휘두르지 않으면 임팩트 직전에 속도를 줄이게 돼요. 피니시가 일정하면 스윙 전체가 일정해집니다.",
+    steps: ["포핸드는 스윙 후 라켓 목을 반대 손으로 반대쪽 어깨 위에서 잡습니다.", "백핸드는 라켓이 라켓 쪽 어깨 위에서 끝나게 합니다.", "피니시 자세로 2초 멈추는 걸 공 20개 동안 지켜 봅니다."],
+  },
+  balance: {
+    why: "상체가 크게 기울면 스윙 축이 흔들려 타점이 매번 달라져요. 머리와 상체가 곧게 서 있어야 일관성이 생깁니다.",
+    steps: ["스윙 후 피니시 자세로 3초 멈춥니다. 비틀거리면 스윙 크기를 줄이세요.", "머리 위에 책을 올렸다고 생각하고 섀도 스윙 10회를 합니다.", "공을 칠 때도 임팩트 후 공이 맞은 자리를 0.5초 더 보고 고개를 듭니다."],
+  },
+  weight: {
+    why: "뒷발에서 앞발로 체중을 옮기며 쳐야 공에 무게가 실려요. 제자리에서 치면 팔 힘에 의존하게 됩니다.",
+    steps: ["임팩트 순간 앞발을 한 발 내디디며 칩니다(스텝 인).", "임팩트 후 뒷발 뒤꿈치가 들려 있는지 확인합니다.", "섀도 스윙 10회 → 손으로 던져 준 공 20개 순서로 연습합니다."],
+  },
+  sknee: {
+    why: "트로피 자세에서 무릎을 굽혔다가 밀어 올리는 힘이 서브 속도의 큰 부분을 만들어요.",
+    steps: ["토스 후 트로피 자세(라켓을 등 뒤로 든 자세)에서 무릎을 굽힌 채 2초 멈춥니다.", "다리를 펴며 위로 뛰어오르듯 스윙합니다.", "공 없이 10회, 공과 함께 10회."],
+  },
+  reach: {
+    why: "서브는 가장 높은 점에서 팔을 쭉 뻗어 칠수록 각도가 생기고 네트에 덜 걸려요.",
+    steps: ["라켓 끝으로 펜스나 높은 곳을 쭉 뻗어 터치하는 섀도 서브를 합니다.", "토스를 머리 앞쪽, 라켓을 뻗었을 때 닿는 높이보다 조금 위로 올립니다.", "임팩트 때 시선이 공에 남아 있는지 확인합니다. 10회 × 3세트."],
+  },
+  height: {
+    why: "타점이 낮으면 서브가 네트에 걸리거나 길게 나가기 쉬워요. 토스 높이와 팔 뻗음을 같이 봐야 합니다.",
+    steps: ["토스만 10번 해서 공이 매번 같은 곳(머리 앞 위)에 떨어지는지 봅니다.", "라켓을 쭉 뻗은 높이보다 공 한두 개 위까지 토스합니다.", "최고점에서 막 떨어지기 시작할 때 칩니다."],
+  },
+  sfinish: {
+    why: "서브 후 라켓이 반대쪽 허리 아래로 내려와야 팔을 끝까지 쓴 거예요. 중간에 멈추면 어깨에 부담이 갑니다.",
+    steps: ["서브 후 라켓이 반대쪽 다리 바깥으로 지나가게 끝냅니다.", "섀도 서브 10회 동안 피니시 위치를 확인합니다.", "실제 서브에서도 같은 위치에서 끝나는지 영상으로 다시 확인합니다."],
+  },
+};
+
+function evaluateSwing(sw, D, M, view, hand) {
+  const fps = M.fps, R = hand === "right", f = sw.f, N = M.N;
+  const J = { S: R ? 12 : 11, oS: R ? 11 : 12, Wr: R ? 16 : 15 };
+  const ok = i => i >= 0 && i < N;
+  // phases: takeback = slowest wrist before impact, finish = wrist slows down after impact
+  const tbS = Math.max(0, f - Math.round(0.8 * fps)), tbE = Math.max(tbS, f - Math.round(0.12 * fps));
+  let tb = tbS, mv = Infinity;
+  for (let i = tbS; i <= tbE; i++) if (Number.isFinite(M.speed[i]) && M.speed[i] < mv) { mv = M.speed[i]; tb = i; }
+  const ftE = Math.min(N - 1, f + Math.round(0.7 * fps));
+  let ft = ftE;
+  for (let i = f + Math.round(0.1 * fps); i <= ftE; i++) if (Number.isFinite(M.speed[i]) && M.speed[i] < 0.3 * sw.speed) { ft = i; break; }
+  const phases = { takeback: tb, impact: f, finish: ft };
+
+  const side3 = i => {
+    const wr = W3(D, i, J.Wr), ds = W3(D, i, J.S), os = W3(D, i, J.oS), ms = mid(ds, os);
+    const v = ds.map((x, k) => x - os[k]); const n = v.reduce((a, x) => a + x * x, 0) + 1e-9;
+    return wr.reduce((a, x, k) => a + (x - ms[k]) * v[k], 0) / n;
+  };
+  const hipC = i => mid(P2(D, i, 23), P2(D, i, 24));
+  const body = M.body;
+  const vx = ok(f + 1) && ok(f - 1) ? P2(D, f + 1, J.Wr)[0] - P2(D, f - 1, J.Wr)[0] : 0;
+  const fwd = Math.sign(vx) || 1;
+  const checks = [];
+  const add = (id, phase, label, status, value, note) => checks.push({ id, phase, label, status, value, note });
+  const sideOnly = "옆에서 찍은 영상에서만 봅니다";
+  let turnDeg = NaN;
+
+  if (sw.stroke === "서브/스매시") {
+    add("sknee", "트로피", "트로피 자세 무릎", grade(sw.knee, 140, 155, false), fmtDeg(sw.knee));
+    add("reach", "임팩트", "팔 뻗음(팔꿈치)", grade(sw.elbow, 160, 145), fmtDeg(sw.elbow));
+    add("height", "임팩트", "타점 높이", grade(sw.contact, 1.25, 1.1), Number.isFinite(sw.contact) ? `머리 기준 ${sw.contact.toFixed(2)}` : "–", "발목 0, 코 1 기준");
+    let low = Infinity, cross = Infinity;
+    for (let i = f; i <= Math.min(N - 1, f + Math.round(0.8 * fps)); i++) {
+      if (Number.isFinite(M.contact[i])) low = Math.min(low, M.contact[i]);
+      const s3 = side3(i); if (Number.isFinite(s3)) cross = Math.min(cross, s3);
+    }
+    const a = low <= 0.55, b = cross < -0.2;
+    add("sfinish", "팔로스루", "피니시", Number.isFinite(low) ? (a && b ? "good" : a || b ? "fair" : "poor") : "na", `${a ? "허리 아래 ✓" : "허리 아래 ✗"} · ${b ? "반대쪽 ✓" : "반대쪽 ✗"}`);
   } else {
-    if (s.elbow < 100) t.push(`임팩트 때 팔꿈치가 ${Math.round(s.elbow)}°로 많이 접혀 있어요. 공이 몸에 너무 붙지 않았는지 확인해 보세요.`);
-    if (s.knee > 155) t.push(`준비 동작의 무릎 굽힘이 ${Math.round(s.knee)}°로 적은 편이에요. 자세를 조금 더 낮추면 안정적입니다.`);
-    if (s.sep < 15) t.push(`어깨-골반 꼬임이 최대 ${Math.round(s.sep)}°로 작아요. 테이크백 때 어깨를 더 돌려 보세요.`);
-    if (s.contact < 0.35) t.push("타점이 무릎 근처로 낮아요. 낮은 공이라면 무릎을 더 굽혀 눈높이를 맞춰 보세요.");
+    let turn = NaN;
+    for (let i = Math.max(0, sw.s); i < f; i++) { const d = angDiff(M.shYaw[i], M.shYaw[f]); if (Number.isFinite(d)) turn = Number.isFinite(turn) ? Math.max(turn, d) : d; }
+    turnDeg = turn;
+    add("turn", "테이크백", "어깨 회전(유닛 턴)", grade(turn, 50, 30), fmtDeg(turn));
+    add("knee", "테이크백", "무릎 굽힘", grade(sw.knee, 140, 155, false), fmtDeg(sw.knee));
+    add("spacing", "임팩트", "팔과 몸 간격(팔꿈치)", grade(sw.elbow, 110, 95), fmtDeg(sw.elbow));
+    // contact in front of the body
+    let d = NaN, valTxt = "–";
+    if (view === "side") {
+      d = (P2(D, f, J.Wr)[0] - hipC(f)[0]) * fwd / body * 1.7;  // metres, assuming 170cm height
+    } else {
+      const z = W3(D, f, J.Wr)[2]; d = view === "back" ? z : -z;
+    }
+    if (Number.isFinite(d)) valTxt = `${d >= 0 ? "몸 앞" : "몸 뒤"} 약 ${Math.abs(Math.round(d * 100))}cm`;
+    add("front", "임팩트", "몸 앞 타점", grade(d, 0.2, 0.05), valTxt, view === "side" ? "키 170cm로 가정한 대략값" : "깊이 추정이라 오차가 큽니다");
+    // torso tilt at impact
+    const sh = mid(P2(D, f, 11), P2(D, f, 12)), hp = hipC(f);
+    const tilt = Math.atan2(Math.abs(sh[0] - hp[0]), hp[1] - sh[1]) * 180 / Math.PI;
+    add("balance", "임팩트", "상체 균형(기울기)", grade(tilt, 20, 30, false), fmtDeg(tilt));
+    if (view === "side") {
+      const w = ok(tb) ? (hipC(f)[0] - hipC(tb)[0]) * fwd / body : NaN;
+      add("weight", "임팩트", "체중 이동(앞으로)", grade(w, 0.04, 0.0), Number.isFinite(w) ? `${w >= 0 ? "앞으로" : "뒤로"} 약 ${Math.abs(Math.round(w * 170))}cm` : "–");
+    } else add("weight", "임팩트", "체중 이동(앞으로)", "na", "–", sideOnly);
+    // finish: high and across
+    let hi = -Infinity, sMin = Infinity, sMax = -Infinity;
+    for (let i = f; i <= ftE; i++) {
+      const s = mid(P2(D, i, 11), P2(D, i, 12)), wr = P2(D, i, J.Wr);
+      const h = (s[1] - wr[1]) / body; if (Number.isFinite(h)) hi = Math.max(hi, h);
+      const s3 = side3(i); if (Number.isFinite(s3)) { sMin = Math.min(sMin, s3); sMax = Math.max(sMax, s3); }
+    }
+    const high = hi >= -0.02, across = sw.stroke === "포핸드" ? sMin < -0.3 : sMax > 0.8;
+    add("finish", "팔로스루", "피니시(끝까지 휘두르기)", Number.isFinite(hi) ? (high && across ? "good" : high || across ? "fair" : "poor") : "na",
+      `${high ? "어깨 높이 ✓" : "어깨 높이 ✗"} · ${across ? "몸 반대쪽 ✓" : "몸 반대쪽 ✗"}`);
   }
-  return t;
+  const graded = checks.filter(c => c.status !== "na");
+  const score = graded.length ? Math.round(graded.reduce((a, c) => a + SCORE[c.status], 0) / (graded.length * 2) * 100) : null;
+  return { phases, checks, score, turnDeg };
 }
 
 // ---------- drawing ----------
@@ -640,6 +826,7 @@ function renderAt(t) {
   if (i !== lastDrawn) {
     lastDrawn = i;
     drawSkeleton(frameImg(i), frameLabels(i), D.W, D.H);
+    drawGhost(octx, i, S.swings.find(s => i >= s.s && i <= s.e), D.W, D.H);
     const sw = S.swings.find(s => i >= s.f && i <= s.f + Math.round(0.35 * D.fps));
     if (sw) {
       const lw = Math.max(4, Math.min(D.W, D.H) / 90);
@@ -723,26 +910,112 @@ addEventListener("resize", () => drawCharts());
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => drawCharts());
 new MutationObserver(() => drawCharts()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
+// ---------- reference swing, comparison, focus ----------
+function pickRefs() {
+  const byStroke = {};
+  for (const s of S.swings) (byStroke[s.stroke] ||= []).push(s);
+  for (const [k, list] of Object.entries(byStroke)) {
+    if (S.ref[k] != null && list.some(s => s.f === S.ref[k])) continue;
+    const best = list.slice().sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || b.speed - a.speed)[0];
+    S.ref[k] = best.f;
+  }
+  for (const k of Object.keys(S.ref)) if (!byStroke[k]) delete S.ref[k];
+}
+function refOf(s) { const f = S.ref[s.stroke]; return f == null ? null : S.swings.find(x => x.f === f) || null; }
+function compareSwing(s, r) {
+  const out = [], d = (a, b) => Math.round(a - b);
+  const e = d(s.elbow, r.elbow); if (Math.abs(e) >= 8) out.push(e < 0 ? `팔꿈치 ${-e}° 더 접힘` : `팔꿈치 ${e}° 더 펴짐`);
+  const k = d(s.knee, r.knee); if (Math.abs(k) >= 8) out.push(k > 0 ? `무릎 ${k}° 덜 굽힘` : `무릎 ${-k}° 더 굽힘`);
+  if (Number.isFinite(s.turnDeg) && Number.isFinite(r.turnDeg)) { const t = d(s.turnDeg, r.turnDeg); if (Math.abs(t) >= 8) out.push(t < 0 ? `어깨 ${-t}° 덜 돌림` : `어깨 ${t}° 더 돌림`); }
+  if (s.stroke === "서브/스매시" && Math.abs(s.contact - r.contact) >= 0.08) out.push(s.contact < r.contact ? "타점 더 낮음" : "타점 더 높음");
+  return out.length ? out.join(" · ") : "거의 같아요";
+}
+function renderFocus() {
+  const sec = $("#focus-sec"), box = $("#focus"), sw = S.swings;
+  sec.hidden = !sw.length;
+  if (!sw.length) return;
+  const agg = {};
+  for (const s of sw) for (const c of s.checks) {
+    if (c.status !== "poor" && c.status !== "fair") continue;
+    const a = agg[c.id] ||= { id: c.id, label: c.label, w: 0, poor: 0, fair: 0, total: 0, swings: [] };
+    a.w += c.status === "poor" ? 2 : 1; a[c.status]++; a.swings.push(s.index);
+  }
+  for (const s of sw) for (const c of s.checks) if (agg[c.id] && c.status !== "na") agg[c.id].total++;
+  const top = Object.values(agg).sort((a, b) => b.w - a.w).slice(0, 3);
+  const best = sw.filter(s => s.score != null).sort((a, b) => b.score - a.score)[0];
+  $("#focus-sub").textContent = `스윙 ${sw.length}회에서 자주 걸린 항목 순서입니다.` + (best ? ` 가장 좋은 스윙은 ${best.stroke} #${best.index}(${best.score}점)이에요.` : "");
+  if (!top.length) {
+    box.innerHTML = `<article class="fcard allgood"><header><h3>교정이 필요한 항목이 없어요</h3></header><p>측정한 기준은 모두 좋음입니다. 기준 스윙 겹쳐 보기로 스윙마다 자세가 일정한지 확인해 보세요.</p></article>`;
+    return;
+  }
+  box.innerHTML = top.map((a, n) => {
+    const d = DRILLS[a.id];
+    return `<article class="fcard ${a.poor ? "" : "fair"}">
+      <header><span class="rank">${n + 1}</span><h3>${a.label}</h3><span class="cnt">${a.total}회 중 교정 필요 ${a.poor}회 · 보통 ${a.fair}회</span></header>
+      <p>${d.why}</p>
+      <ol>${d.steps.map(x => `<li>${x}</li>`).join("")}</ol>
+      <div class="jump">해당 스윙 ${a.swings.map(i => `<button type="button" data-jump="${i}">#${i}</button>`).join("")}</div>
+    </article>`;
+  }).join("");
+}
+function drawGhost(ctx, i, sw, W, H) {
+  if (!S.ghost || !sw) return;
+  const ref = refOf(sw); if (!ref || ref.f === sw.f) return;
+  const D = S.D, ri = Math.max(0, Math.min(D.N - 1, ref.f + (i - sw.f)));
+  const cur = frameImg(i), rf = frameImg(ri);
+  const P = (img, j) => [img[j * 2] * W, img[j * 2 + 1] * H];
+  const anchor = img => { const h = mid(P(img, 23), P(img, 24)), s = mid(P(img, 11), P(img, 12)); return { h, t: Math.hypot(s[0] - h[0], s[1] - h[1]) }; };
+  const a = anchor(cur), b = anchor(rf);
+  if (!(a.t > 1 && b.t > 1) || !Number.isFinite(a.h[0] + b.h[0])) return;
+  const k = a.t / b.t, T = p => [a.h[0] + (p[0] - b.h[0]) * k, a.h[1] + (p[1] - b.h[1]) * k];
+  const lw = Math.max(2, Math.min(W, H) / 220);
+  ctx.save();
+  ctx.strokeStyle = "rgba(90,180,255,.95)"; ctx.lineWidth = lw + 1; ctx.lineCap = "round"; ctx.setLineDash([lw * 2.2, lw * 1.6]);
+  for (const [x, y] of CONN) {
+    const p = T(P(rf, x)), q = T(P(rf, y)); if (!Number.isFinite(p[0] + q[0])) continue;
+    ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const head = T(P(rf, 0));
+  if (Number.isFinite(head[0])) {
+    const fs = Math.max(11, Math.min(W, H) / 32);
+    ctx.font = `700 ${fs}px "Noto Sans KR", sans-serif`; ctx.lineJoin = "round";
+    ctx.lineWidth = fs * 0.25; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.strokeText(`기준 #${ref.index}`, head[0] + fs * 0.6, head[1] - fs * 0.6);
+    ctx.fillStyle = "rgb(120,195,255)"; ctx.fillText(`기준 #${ref.index}`, head[0] + fs * 0.6, head[1] - fs * 0.6);
+  }
+  ctx.restore();
+}
+
 // ---------- swing cards ----------
 let snapToken = 0;
 async function renderCards() {
   const cards = $("#cards"), sw = S.swings, D = S.D;
   $("#swings-sub").textContent = sw.length
-    ? `스윙 ${sw.length}회를 찾았어요. 카드를 누르면 그 스윙을 느리게 다시 봅니다.`
+    ? `스윙 ${sw.length}회를 찾았어요. 점선 뼈대는 같은 샷 중 점수가 가장 높은 기준 스윙입니다. 다른 스윙을 기준으로 바꿀 수도 있어요.`
     : "스윙을 찾지 못했어요. 아래 스윙 감도를 낮춰 보세요.";
+  renderFocus();
   cards.replaceChildren(...sw.map(s => {
-    const a = document.createElement("article"); a.className = "card";
-    const tips = s.tips.length ? s.tips.map(t => `<li>${t}</li>`).join("") : `<li class="ok">측정한 기준에서 특이점이 없습니다.</li>`;
-    a.innerHTML = `<div class="ph" data-snap="${s.index}"></div><div>
-      <h3><span class="idx">${s.index}</span>${s.stroke}<span class="tag">추정</span><span class="t num">${s.time.toFixed(2)}초</span></h3>
-      <dl class="metrics">
-        <div><dt>임팩트 팔꿈치</dt><dd>${fmtDeg(s.elbow)}</dd></div>
-        <div><dt>준비 때 무릎</dt><dd>${fmtDeg(s.knee)}</dd></div>
-        <div><dt>최대 꼬임</dt><dd>${fmtDeg(s.sep)}</dd></div>
-        <div><dt>타점 높이</dt><dd>${Number.isFinite(s.contact) ? s.contact.toFixed(2) : "–"}</dd></div>
-      </dl>
-      <ul class="tips">${tips}</ul>
-      <button class="btn ghost" type="button" data-replay="${s.index}">느리게 다시 보기</button></div>`;
+    const a = document.createElement("article"); a.className = "card"; a.id = `swing-${s.index}`;
+    const ref = refOf(s), isRef = ref && ref.f === s.f;
+    const lvl = s.score == null ? "" : s.score >= 75 ? "good" : s.score >= 50 ? "fair" : "poor";
+    const checks = s.checks.map(c => {
+      const d = DRILLS[c.id];
+      const drill = (c.status === "poor" || c.status === "fair") && d
+        ? `<details class="drill"><summary>교정 방법 보기</summary><p>${d.why}</p><ol>${d.steps.map(x => `<li>${x}</li>`).join("")}</ol></details>` : "";
+      const note = c.note && (c.status === "na" || c.status !== "good") ? `<span class="note">${c.note}</span>` : "";
+      return `<li class="chk ${c.status}"><span class="dot" aria-hidden="true"></span><span class="lbl"><small>${c.phase}</small>${c.label}</span><span class="val">${c.value}</span><span class="st">${STATUS_TXT[c.status]}</span>${note}${drill}</li>`;
+    }).join("");
+    const cmp = ref && !isRef ? `<p class="cmp"><b>기준 #${ref.index}</b> 스윙과 비교: ${compareSwing(s, ref)}</p>` : "";
+    a.innerHTML = `<div class="ph" data-snap="${s.index}"></div>
+      <div class="head">
+        <h3><span class="idx">${s.index}</span>${s.stroke}<span class="tag">추정</span><span class="t num">${s.time.toFixed(2)}초</span></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${s.score != null ? `<span class="score ${lvl}">${s.score}점</span>` : ""}${isRef ? `<span class="refbadge">${s.stroke} 기준 스윙</span>` : ""}</div>
+        ${cmp}
+      </div>
+      <div class="full">
+        <ul class="checks">${checks}</ul>
+        <div class="acts"><button class="btn ghost" type="button" data-replay="${s.index}">느리게 다시 보기</button>${isRef ? "" : `<button class="btn ghost" type="button" data-setref="${s.index}">이 스윙을 기준으로</button>`}</div>
+      </div>`;
     return a;
   }));
   // snapshots (seek to each impact, crop around the player)
@@ -756,6 +1029,7 @@ async function renderCards() {
     fctx.drawImage(video, 0, 0, D.W, D.H);
     const img = frameImg(s.f);
     drawSkeleton(img, frameLabels(s.f), D.W, D.H, fctx, false);
+    drawGhost(fctx, s.f, s, D.W, D.H);
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (let j = 0; j < NJ; j++) { const X = img[j * 2] * D.W, Y = img[j * 2 + 1] * D.H; if (Number.isFinite(X)) { x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y); } }
     const mn = Math.min(D.W, D.H);
@@ -773,10 +1047,17 @@ async function renderCards() {
   if (!wasPaused) video.play();
 }
 $("#cards").addEventListener("click", e => {
+  const r = e.target.closest("[data-setref]");
+  if (r) { const s = S.swings[+r.dataset.setref - 1]; if (s) { S.ref[s.stroke] = s.f; S.refManual = true; lastDrawn = -1; renderAt(video.currentTime); renderCards(); } return; }
   const b = e.target.closest("[data-replay]"); if (!b) return;
   const s = S.swings[+b.dataset.replay - 1]; if (!s) return;
   playSwing(s);
 });
+$("#focus").addEventListener("click", e => {
+  const b = e.target.closest("[data-jump]"); if (!b) return;
+  const s = S.swings[+b.dataset.jump - 1]; if (s) document.getElementById(`swing-${s.index}`)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+});
+$("#ghost").addEventListener("change", e => { S.ghost = e.target.checked; lastDrawn = -1; renderAt(video.currentTime); });
 let stopAt = null;
 function playSwing(s) {
   setSpeed(0.25);
@@ -807,10 +1088,12 @@ function recompute(withMetrics) {
   if (!S.D) return;
   if (withMetrics) S.M = computeMetrics(S.D, S.hand);
   S.swings = detectSwings(S.M, S.minSpeed);
+  pickRefs();
   lastDrawn = -1; renderAt(video.currentTime);
   clearTimeout(recomputeT); recomputeT = setTimeout(renderCards, 250);
 }
 segment($("#hand"), v => { S.hand = v; recompute(true); });
+segment($("#view"), v => { S.view = v; recompute(false); });
 segment($("#quality"), v => { S.quality = v; $("#go").textContent = S.D ? "이 설정으로 다시 분석" : "분석 시작"; });
 $("#sens").addEventListener("input", e => { S.minSpeed = +e.target.value; $("#sens-v").textContent = `${S.minSpeed.toFixed(1)}`; recompute(false); });
 $("#sens-v").textContent = S.minSpeed.toFixed(1);
@@ -839,7 +1122,9 @@ $("#go").addEventListener("click", async () => {
     const detRate = S.D.det.reduce((a, b) => a + b, 0) / S.D.N;
     if (detRate < 0.05) throw new Error("영상에서 사람을 거의 찾지 못했어요. 전신이 크게 나오는 영상으로 다시 시도해 주세요.");
     S.M = computeMetrics(S.D, S.hand);
+    S.ref = {};
     S.swings = detectSwings(S.M, S.minSpeed);
+    pickRefs();
     $("#charts-sec").hidden = false; $("#tune").hidden = false;
     const msg = [`${S.D.fps}fps 기준`, `사람 인식 ${Math.round(detRate * 100)}%`, `스윙 ${S.swings.length}회`];
     if (raw.truncated) msg.push(`앞 ${MAX_SEC}초만 분석`);
