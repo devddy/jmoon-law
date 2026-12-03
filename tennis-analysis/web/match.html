@@ -1036,13 +1036,35 @@ const KINDS = {
   OH: { name: "스매시", color: "--sOH", shape: "star" },
 };
 const KORDER = ["FH", "BH", "VF", "VB", "SV", "OH"];
-const SHOT = { minGap: 0.55, maxGap: 3.2, peakWin: 3 };   // seconds between turns; peak window in samples
+const SHOT = { minGap: 0.55, maxGap: 3.2, peakWin: 3, shapeWin: 0.35, minShape: 0.5 };   // seconds between turns; peak window in samples; stroke-shape window (s) and minimum
 S.thr = 2.0; S.hands = {}; S.play = null; S.stopAt = null;
 const midPt = (kp, a, b) => [(kp[a * 2] + kp[b * 2]) / 2, (kp[a * 2 + 1] + kp[b * 2 + 1]) / 2];
 const bodyPx = kp => { const s = midPt(kp, 11, 12), a = midPt(kp, 27, 28); return Math.hypot(s[0] - a[0], s[1] - a[1]) * 1.25; };
 const median = a => { const w = a.filter(Number.isFinite).sort((p, q) => p - q); return w.length ? w[w.length >> 1] : NaN; };
 const mean = a => { const w = a.filter(Number.isFinite); return w.length ? w.reduce((p, q) => p + q, 0) / w.length : NaN; };
 
+// does the body around sample i look like a stroke rather than walking, running or fidgeting?
+// mean of four cues, each ~1 for a typical swing: wrist arc size, wrist crossing the body,
+// change in shoulder width (torso turning toward/away from the camera), and shoulder-line rotation
+function swingShape(tr, samples, i) {
+  const t0 = samples[i].t, P = [];
+  for (let j = i; j >= 0 && t0 - samples[j].t <= SHOT.shapeWin; j--) if (tr.raw[j]) P.unshift(tr.raw[j].kp);
+  for (let j = i + 1; j < samples.length && samples[j].t - t0 <= SHOT.shapeWin; j++) if (tr.raw[j]) P.push(tr.raw[j].kp);
+  if (P.length < 3) return 0;
+  const b = tr.bpMed, ang = [], sw = [], box = [15, 16].map(() => [Infinity, -Infinity, Infinity, -Infinity]);
+  for (const kp of P) {
+    const sx = kp[24] - kp[22], sy = kp[25] - kp[23], mx = (kp[22] + kp[24]) / 2, my = (kp[23] + kp[25]) / 2;
+    ang.push(Math.atan2(sy, sx)); sw.push(Math.hypot(sx, sy) / b);
+    [15, 16].forEach((j, w) => { const x = (kp[j * 2] - mx) / b, y = (kp[j * 2 + 1] - my) / b, B = box[w];
+      B[0] = Math.min(B[0], x); B[1] = Math.max(B[1], x); B[2] = Math.min(B[2], y); B[3] = Math.max(B[3], y); });
+  }
+  let lo = 0, hi = 0, acc = 0;
+  for (let k = 1; k < ang.length; k++) { let d = ang[k] - ang[k - 1]; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI)); acc += d; lo = Math.min(lo, acc); hi = Math.max(hi, acc); }
+  const rot = Math.min(180, (hi - lo) * 180 / Math.PI);
+  const span = box.map(B => Math.hypot(B[1] - B[0], B[3] - B[2])), w = span[0] >= span[1] ? 0 : 1;
+  const cross = box[w][1] - box[w][0], swr = Math.max(...sw) - Math.min(...sw);
+  return (span[w] / 0.5 + cross / 0.45 + swr / 0.15 + rot / 120) / 4;
+}
 function kinematics(tr, samples) {
   const n = samples.length;
   tr.bp = tr.raw.map(p => p ? bodyPx(p.kp) : NaN);
@@ -1069,7 +1091,9 @@ function kinematics(tr, samples) {
     const x = tr.wv[i]; if (!(x >= 1)) continue;
     let peak = true;
     for (let j = Math.max(0, i - SHOT.peakWin); j <= Math.min(n - 1, i + SHOT.peakWin); j++) if (j !== i && (tr.wv[j] > x || (tr.wv[j] === x && j < i))) peak = false;
-    if (peak && tr.measurable) tr.cands.push({ i, t: samples[i].t, v: x });
+    if (!peak || !tr.measurable) continue;
+    const sw = swingShape(tr, samples, i);
+    if (sw >= SHOT.minShape) tr.cands.push({ i, t: samples[i].t, v: x, sw });
   }
   // split-step signal: how far the foot sits above where the smoothed track says the ground is (image px / body px)
   tr.hop = tr.raw.map((p, i) => {
@@ -1092,7 +1116,7 @@ function selectShots(thr) {
     while (ptr < c && C[c].t - C[ptr].t > SHOT.maxGap) { if (f[ptr] > oldVal) { oldVal = f[ptr]; oldIdx = ptr; } ptr++; }
     let base = oldVal, from = oldIdx;
     for (let p = ptr; p < c; p++) if (ok(p, c) && f[p] > base) { base = f[p]; from = p; }
-    f[c] = C[c].v - thr + base; prev[c] = from;
+    f[c] = C[c].v * Math.min(1.25, 0.6 + 0.5 * C[c].sw) - thr + base; prev[c] = from;   // clearer stroke shape counts for more
   }
   let end = -1, bv = 0;
   for (let c = 0; c < C.length; c++) if (f[c] > bv) { bv = f[c]; end = c; }
