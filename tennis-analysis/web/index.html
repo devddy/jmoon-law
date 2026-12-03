@@ -344,8 +344,11 @@ footer.small { font-size: 12.5px; color: var(--muted); }
 <script type="module">
 const VISION_VER = "1.2.3";
 const VISION_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VISION_VER}`;
-const WASM_URL = new URL("wasm/vision_wasm_internal.wasm", location.href).href;
-const MODEL_URL = q => new URL(`models/pose_landmarker_${q}.b64.txt`, location.href).href;
+// <meta name="analyzer-assets" content="cdn"> loads the engine and model from public CDNs instead of files next to the page
+const CDN_ASSETS = document.querySelector('meta[name="analyzer-assets"]')?.content === "cdn";
+const WASM_URL = CDN_ASSETS ? `${VISION_BASE}/wasm/vision_wasm_internal.wasm` : new URL("wasm/vision_wasm_internal.wasm", location.href).href;
+const MODEL_URL = q => CDN_ASSETS ? `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${q}/float16/1/pose_landmarker_${q}.task` : new URL(`models/pose_landmarker_${q}.b64.txt`, location.href).href;
+const decodeModel = b => CDN_ASSETS ? b : fromBase64(b);
 const MAX_SEC = 90;
 const NJ = 33;
 const CONN = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[15,19],[16,20]];
@@ -404,7 +407,7 @@ async function loadEngine(q) {
     const wasm = await fetchBytes(WASM_URL, (g, t) => setProgress("분석 엔진 받는 중", t ? g / t * 0.6 : 0.3, `${mb(g)}${t ? " / " + mb(t) : ""}MB`));
     S.wasmBlobUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
   }
-  const model = fromBase64(await fetchBytes(MODEL_URL(q), (g, t) => setProgress("자세 인식 모델 받는 중", 0.6 + (t ? g / t * 0.35 : 0.2), `${mb(g)}${t ? " / " + mb(t) : ""}MB`)));
+  const model = decodeModel(await fetchBytes(MODEL_URL(q), (g, t) => setProgress("자세 인식 모델 받는 중", 0.6 + (t ? g / t * 0.35 : 0.2), `${mb(g)}${t ? " / " + mb(t) : ""}MB`)));
   setProgress("엔진 준비 중", 0.97);
   const filesets = [
     { wasmLoaderPath: `${VISION_BASE}/wasm/vision_wasm_internal.js`, wasmBinaryPath: S.wasmBlobUrl },

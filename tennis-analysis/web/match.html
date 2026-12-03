@@ -159,6 +159,26 @@ th:first-child, td:first-child { white-space: normal; min-width: 6.5em; }
 .ritem .seq { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .ritem .seq i { font-style: normal; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--sunk); border-left: 3px solid; }
 .ritem small { color: var(--muted); font-family: var(--f-num); font-size: 12px; }
+.tac #tac-plan { width: 100%; aspect-ratio: 17 / 34; display: block; border-radius: 10px; }
+.tlist { display: grid; gap: 6px; max-height: 460px; overflow-y: auto; min-width: 0; align-content: start; }
+.titem { display: grid; gap: 3px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: 400 13.5px/1.45 var(--f-body); color: var(--ink); cursor: pointer; }
+.titem[aria-pressed="true"] { border-color: var(--court); box-shadow: 0 0 0 1px var(--court); }
+.titem .hd { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.titem .tag { font-weight: 700; font-size: 11.5px; padding: 1px 7px; border-radius: 6px; }
+.titem .tag.miss { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.titem .tag.good { background: color-mix(in srgb, var(--court) 16%, transparent); color: var(--court); }
+.titem b { font-weight: 700; }
+.names { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.names label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.names input { width: 100%; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 500 14px var(--f-body); }
+.hist[hidden], .relink[hidden] { display: none; }
+.hist { display: grid; gap: 10px; margin-top: 6px; }
+.hlist { display: grid; gap: 8px; }
+.hitem { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.hitem b { font-size: 14.5px; overflow-wrap: anywhere; }
+.hitem small { grid-column: 1; color: var(--muted); font-size: 12.5px; }
+.hitem .row { grid-column: 2; grid-row: 1 / span 2; flex-wrap: nowrap; }
+.relink { gap: 8px; }
 footer.small { font-size: 12.5px; color: var(--muted); }
 footer.small a { color: var(--court); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -197,8 +217,17 @@ footer.small a { color: var(--court); }
           </div>
         </div>
       </div>
+      <div class="field">
+        <span class="lab">선수 이름(선택) · A는 카메라 쪽, B는 건너편</span>
+        <div class="names" id="names"></div>
+      </div>
       <p class="note">처음 한 번은 분석 엔진과 모델(약 27MB)을 받습니다. 한 번에 최대 20분까지 분석하고, 휴대폰 성능에 따라 영상 길이의 1~3배 정도 걸립니다.</p>
       <div class="err" id="err" role="alert" hidden></div>
+    </div>
+    <div class="hist" id="hist" hidden>
+      <h2>지난 분석</h2>
+      <p class="sub">분석 결과는 이 기기의 브라우저에 저장됩니다. 영상은 저장하지 않으니, 불러온 뒤 같은 영상을 고르면 겹쳐 보기와 장면 재생도 됩니다.</p>
+      <div class="hlist" id="hlist"></div>
     </div>
   </section>
 
@@ -260,6 +289,10 @@ footer.small a { color: var(--court); }
   <section aria-labelledby="s3" id="res-sec" hidden>
     <h2 id="s3"><span class="step">3</span>분석 결과</h2>
     <p class="sub" id="res-sub"></p>
+    <div class="relink panel" id="relink" hidden>
+      <p class="note">저장된 분석을 불러왔어요. 원본 영상을 고르면 뼈대 겹쳐 보기와 장면 재생이 됩니다.</p>
+      <label class="btn ghost" for="relink-file" style="justify-self:start">원본 영상 고르기<input id="relink-file" type="file" accept="video/*" style="position:absolute;width:1px;height:1px;opacity:0"></label>
+    </div>
     <div class="stage" id="stage">
       <video id="video" playsinline muted preload="auto" controls></video>
       <canvas id="overlay"></canvas>
@@ -310,6 +343,14 @@ footer.small a { color: var(--court); }
     <div class="tiles" id="rally-tiles"></div>
     <div class="dist" id="rally-dist"></div>
     <div class="rlist" id="rally-list"></div>
+    <h2>코스와 전술</h2>
+    <p class="sub">내가 친 순간 상대가 서 있던 곳과, 공이 간 곳(상대가 다음에 친 위치로 추정)을 비교해 빈 곳을 노렸는지, 상황에 맞는 코스였는지 봅니다. 장면을 누르면 위 영상에서 다시 볼 수 있어요.</p>
+    <div class="tbl-wrap"><table id="tac-tbl"></table></div>
+    <div class="live tac">
+      <canvas id="tac-plan" aria-label="고른 장면의 선수 위치와 공 방향"></canvas>
+      <div class="tlist" id="tac-list"></div>
+    </div>
+    <p class="note">공을 추적하지 않아 공이 간 곳은 상대가 다음에 친 위치(또는 1.2초 뒤 위치)로 추정합니다. 위치 오차가 있어 참고용으로 보세요.</p>
     <h2>움직임의 질</h2>
     <p class="sub">상대가 공을 친 순간을 기준으로, 얼마나 빨리 움직이기 시작했는지와 친 뒤 코트 가운데로 얼마나 돌아왔는지를 봅니다.</p>
     <div class="tbl-wrap"><table id="move-tbl"></table></div>
@@ -337,8 +378,11 @@ footer.small a { color: var(--court); }
 
 <script type="module">
 const VISION_BASE = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3";
-const WASM_URL = new URL("wasm/vision_wasm_internal.wasm", location.href).href;
-const MODEL_URL = new URL("models/pose_landmarker_full.b64.txt", location.href).href;
+// <meta name="analyzer-assets" content="cdn"> loads the engine and model from public CDNs instead of files next to the page
+const CDN_ASSETS = document.querySelector('meta[name="analyzer-assets"]')?.content === "cdn";
+const WASM_URL = CDN_ASSETS ? `${VISION_BASE}/wasm/vision_wasm_internal.wasm` : new URL("wasm/vision_wasm_internal.wasm", location.href).href;
+const MODEL_URL = CDN_ASSETS ? "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task" : new URL("models/pose_landmarker_full.b64.txt", location.href).href;
+const decodeModel = b => CDN_ASSETS ? b : fromBase64(b);
 const SR = 15;            // samples per second
 const MAX_SEC = 20 * 60;
 const NJ = 33;
@@ -362,6 +406,10 @@ function setProgress(label, frac, num) {
 }
 function showError(m) { $("#err").textContent = m; $("#err").hidden = !m; if (m) $("#err").scrollIntoView({ block: "center" }); }
 const mb = n => (n / 1048576).toFixed(1);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// players are keyed A1/A2/B1/B2 (or A/B); a name given by the user or the app is shown instead
+const short = t => (S.labels && S.labels[t.name]) || t.name;
+const who = t => S.labels && S.labels[t.name] ? esc(S.labels[t.name]) : `선수 ${t.name}`;
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -491,6 +539,7 @@ function once(el, ev, ms = 15000) {
   });
 }
 const seek = t => new Promise(res => {
+  if (S.noVideo) { video.currentTime = t; return res(); }
   const done = () => { clearTimeout(to); video.removeEventListener("seeked", done); res(); };
   const to = setTimeout(done, 3000);
   video.addEventListener("seeked", done);
@@ -518,7 +567,19 @@ $("#file").addEventListener("change", async e => {
   updatePrompt();
   $("#calib-sec").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-segment($("#mtype"), v => { S.mtype = v; });
+// ---------- player names (typed here or passed by the tennis-match-tracker app in the URL) ----------
+const Q = new URLSearchParams(location.search);
+S.labels = {}; S.matchRef = Q.get("match") || "";
+for (const k of ["A", "B", "A1", "A2", "B1", "B2"]) { const v = Q.get(k.toLowerCase()); if (v) S.labels[k] = v.slice(0, 20); }
+if (Q.get("a1") || Q.get("b2") || Q.get("type") === "doubles") S.mtype = "doubles";
+function renderNames() {
+  const keys = S.mtype === "doubles" ? ["A1", "A2", "B1", "B2"] : ["A", "B"];
+  $("#names").innerHTML = keys.map(k => `<label>선수 ${k}<input data-k="${k}" maxlength="20" value="${esc(S.labels[k] || "")}" placeholder="이름"></label>`).join("");
+}
+$("#names").addEventListener("input", e => { const k = e.target.dataset.k; if (k) { const v = e.target.value.trim(); if (v) S.labels[k] = v; else delete S.labels[k]; } });
+segment($("#mtype"), v => { S.mtype = v; renderNames(); });
+$("#mtype").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.mtype ? "true" : "false"));
+renderNames();
 
 // ---------- step 2: calibration ----------
 const calib = $("#calib"), cctx = calib.getContext("2d");
@@ -641,7 +702,7 @@ async function loadAssets() {
   const vision = await import(`${VISION_BASE}/vision_bundle.mjs`);
   const wasm = await fetchBytes(WASM_URL, (g, t) => setProgress("분석 엔진 받는 중", t ? g / t * 0.6 : 0.3, `${mb(g)}${t ? " / " + mb(t) : ""}MB`));
   const blobUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
-  const model = fromBase64(await fetchBytes(MODEL_URL, (g, t) => setProgress("자세 인식 모델 받는 중", 0.6 + (t ? g / t * 0.35 : 0.2), `${mb(g)}${t ? " / " + mb(t) : ""}MB`)));
+  const model = decodeModel(await fetchBytes(MODEL_URL, (g, t) => setProgress("자세 인식 모델 받는 중", 0.6 + (t ? g / t * 0.35 : 0.2), `${mb(g)}${t ? " / " + mb(t) : ""}MB`)));
   const loader = `${VISION_BASE}/wasm/vision_wasm_internal.js`;
   S.assets = { vision, model, filesets: [{ wasmLoaderPath: loader, wasmBinaryPath: blobUrl }, { wasmLoaderPath: loader, wasmBinaryPath: WASM_URL }] };
   return S.assets;
@@ -826,7 +887,9 @@ $("#go").addEventListener("click", async () => {
     S.t0 = t0; S.samples = samples;
     S.tracks = buildTracks(samples, S.mtype);
     if (!S.tracks.some(t => t.found > 0.1)) throw new Error("코트 위에서 선수를 거의 찾지 못했어요. 코트 모서리를 다시 확인하거나 선수가 더 크게 보이는 영상으로 시도해 주세요.");
+    S.t1 = t1; S.delegate = E.delegate; S.noVideo = false; S.recId = null; S.packed = null;
     showResults(E.delegate, t1 - t0);
+    saveHistory().catch(e => console.warn("history save failed", e));
   } catch (e) {
     console.error(e);
     $("#progress").hidden = true;
@@ -967,11 +1030,12 @@ function finishTrack(t, samples) {
 const KINDS = {
   FH: { name: "포핸드", color: "--sFH", shape: "circle" },
   BH: { name: "백핸드", color: "--sBH", shape: "square" },
-  VO: { name: "발리", color: "--sVO", shape: "triangle" },
+  VF: { name: "포핸드 발리", color: "--sVO", shape: "triangle" },
+  VB: { name: "백핸드 발리", color: "--sVO", shape: "tridown" },
   SV: { name: "서브", color: "--sSV", shape: "diamond" },
   OH: { name: "스매시", color: "--sOH", shape: "star" },
 };
-const KORDER = ["FH", "BH", "VO", "SV", "OH"];
+const KORDER = ["FH", "BH", "VF", "VB", "SV", "OH"];
 const SHOT = { minGap: 0.55, maxGap: 3.2, peakWin: 3 };   // seconds between turns; peak window in samples
 S.thr = 2.0; S.hands = {}; S.play = null; S.stopAt = null;
 const midPt = (kp, a, b) => [(kp[a * 2] + kp[b * 2]) / 2, (kp[a * 2 + 1] + kp[b * 2 + 1]) / 2];
@@ -1037,32 +1101,63 @@ function selectShots(thr) {
   return out.reverse();
 }
 function domHand(tr) { const h = S.hands[tr.name] || "auto"; return h === "auto" ? tr.autoHand : h; }
+// unit vector in the image pointing to the player's right, assuming they face the net
+function rightDir(tr, i) {
+  const c = [tr.x[i], tr.y[i]]; if (!Number.isFinite(c[0])) return null;
+  const a = toImg(c), b = toImg([c[0] + (tr.side === 0 ? 0.5 : -0.5), c[1]]);
+  const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy);
+  return n > 1e-6 ? [dx / n, dy / n] : null;
+}
+// how far wrist j sits to the player's right of the hips, in body heights
+function lateral(tr, j, w) {
+  const q = tr.raw[j], d = rightDir(tr, j); if (!q || !d) return NaN;
+  const h = midPt(q.kp, 23, 24), b = Math.max(tr.bp[j] || 0, 0.7 * tr.bpMed);
+  return ((q.kp[w * 2] - h[0]) * d[0] + (q.kp[w * 2 + 1] - h[1]) * d[1]) / b;
+}
+// MediaPipe sometimes swaps left/right labels (often from behind); check against the court direction
+function labelFlip(tr) {
+  let flip = 0, ok = 0;
+  for (let j = 0; j < tr.raw.length; j += 2) {
+    const a = lateral(tr, j, 12) - lateral(tr, j, 11);   // right shoulder should sit to the right
+    if (a > 0.02) ok++; else if (a < -0.02) flip++;
+  }
+  return flip > ok;
+}
 function shotKind(tr, i, first) {
   let p = tr.raw[i];
   for (const d of [-1, 1, -2]) if (!p) p = tr.raw[i + d];
   if (!p) return "FH";
-  const R = domHand(tr) === "R", w = R ? 16 : 15, el = R ? 14 : 13, ds = R ? 12 : 11, os = R ? 11 : 12;
+  // the racket hand is the wrist that was fastest at the peak, whatever its label
+  const w = tr.fastWrist[i] || 16;
   const b = Number.isFinite(tr.bp[i]) ? Math.max(tr.bp[i], 0.7 * tr.bpMed) : tr.bpMed;
-  let over = false;   // racket hand clearly above the head around contact
-  for (let j = i - 2; j <= i + 1; j++) { const q = tr.raw[j]; if (q && q.kp[w * 2 + 1] < q.kp[1] - 0.1 * b && q.kp[el * 2 + 1] < q.kp[ds * 2 + 1]) over = true; }
+  let over = false;   // racket hand clearly above the head with the elbow above the shoulder
+  for (let j = i - 2; j <= i + 1; j++) {
+    const q = tr.raw[j]; if (!q) continue;
+    for (const [ww, ee, ss] of [[16, 14, 12], [15, 13, 11]]) if (q.kp[ww * 2 + 1] < q.kp[1] - 0.1 * b && q.kp[ee * 2 + 1] < q.kp[ss * 2 + 1]) over = true;
+  }
   const depth = tr.side === 0 ? tr.y[i] : CL - tr.y[i];
   if (over) return first && depth < 1.2 ? "SV" : "OH";
-  if (depth >= NET - SVC + 1.0) return "VO";
-  let side = 0;
-  for (let j = i - 1; j <= i; j++) {
-    const q = tr.raw[j]; if (!q) continue;
-    const sh = midPt(q.kp, 11, 12), ax = q.kp[ds * 2] - q.kp[os * 2], ay = q.kp[ds * 2 + 1] - q.kp[os * 2 + 1];
-    side += ((q.kp[w * 2] - sh[0]) * ax + (q.kp[w * 2 + 1] - sh[1]) * ay) / Math.max(1, ax * ax + ay * ay);
-  }
-  return side >= 0 ? "FH" : "BH";
+  // forehand: racket hand back on the racket side, then finishes across; backhand the other way round
+  const t = S.samples[i].t, win = (a, z) => {
+    const v = []; for (let j = Math.max(0, i - 10); j <= Math.min(S.samples.length - 1, i + 10); j++) { const dt = S.samples[j].t - t; if (dt >= a && dt <= z) v.push(lateral(tr, j, w)); }
+    return mean(v);
+  };
+  const pre = win(-0.5, -0.1), at = win(-0.1, 0.07), post = win(0.1, 0.5);
+  const score = [pre, at, Number.isFinite(post) ? -post : NaN].filter(Number.isFinite);
+  const sgn = domHand(tr) === "L" ? -1 : 1;
+  const sc = score.length ? score.reduce((a, c) => a + c, 0) * sgn : 0;
+  if (S.debug) S.debug.push({ name: tr.name, t, pre, at, post, sc });
+  const kind = sc >= 0 ? "FH" : "BH";
+  return depth >= NET - SVC + 1.0 ? (kind === "FH" ? "VF" : "VB") : kind;
 }
 
 function analyzePlay() {
   const T = S.tracks, smp = S.samples;
-  for (const tr of T) {   // racket hand guess: which wrist is faster at the strong peaks
+  for (const tr of T) {   // racket hand guess: which wrist is faster at the strong peaks (labels checked first)
+    if (tr.flip === undefined) tr.flip = labelFlip(tr);
     let r = 0, l = 0;
-    for (const c of tr.cands) if (c.v >= S.thr) { if (tr.fastWrist[c.i] === 16) r++; else if (tr.fastWrist[c.i] === 15) l++; }
-    tr.autoHand = l > r * 1.5 && l >= 3 ? "L" : "R";
+    for (const c of tr.cands) if (c.v >= S.thr) { const right = (tr.fastWrist[c.i] === 16) !== tr.flip; if (right) r++; else l++; }
+    tr.autoHand = l > r * 2 && l >= 4 ? "L" : "R";
   }
   const picked = selectShots(S.thr);
   // rallies: runs of shots with gaps up to maxGap
@@ -1086,12 +1181,127 @@ function analyzePlay() {
     r.shots.forEach(s => { s.rally = r; });
   });
   S.play = { rallies, shots: rallies.flatMap(r => r.shots) };
-  const tiny = T.filter(t => !t.measurable).map(t => t.name);
+  const tiny = T.filter(t => !t.measurable).map(short);
   $("#blind-note").hidden = !tiny.length;
-  $("#blind-note").textContent = tiny.length ? `선수 ${tiny.join(", ")}는 화면에서 너무 작게 보여(키 60픽셀 미만) 샷과 반응을 재지 않았어요. 랠리는 보이는 선수의 샷만으로 나눴습니다. 카메라를 더 높이 두면 먼 쪽 선수도 잴 수 있어요.` : "";
-  movementQuality();
-  renderHands(); renderShotTable(); renderShotMaps(); renderRallies(); renderMove();
+  $("#blind-note").textContent = tiny.length ? `${tiny.join(", ")} 선수는 화면에서 너무 작게 보여(키 60픽셀 미만) 샷, 반응, 코스를 재지 않았어요. 랠리는 보이는 선수의 샷만으로 나눴습니다. 카메라를 더 높이 두면 먼 쪽 선수도 잴 수 있어요.` : "";
+  movementQuality(); tactics();
+  renderHands(); renderShotTable(); renderShotMaps(); renderRallies(); renderTactics(); renderMove();
   lastIdx = -2;
+}
+
+// ---------- course & tactics ----------
+const xRight = side => side === 0 ? 1 : -1;   // court-x direction of a player's right hand when facing the net
+const posAt = (tr, i) => Number.isFinite(tr.x[i]) ? [tr.x[i], tr.y[i]] : null;
+function openGap(opps, doubles) {
+  // the widest stretch of the singles width no opponent reaches in a couple of steps
+  // (a well-centred singles player leaves no gap; ±2.4 m singles, ±1.8 m each in doubles)
+  const rc = doubles ? 1.8 : 2.4, lo = SGL, hi = CW - SGL;
+  const cov = opps.map(p => [p[0] - rc, p[0] + rc]).sort((a, b) => a[0] - b[0]);
+  let best = null, x = lo;
+  for (const [a, b] of [...cov, [hi, hi]]) {
+    const end = Math.min(hi, a);
+    if (end - x >= 2.0 && (!best || end - x > best.w)) best = { a: x, b: end, w: end - x, x: (x + end) / 2 };
+    x = Math.max(x, b);
+  }
+  return best;
+}
+function tactics() {
+  const T = S.tracks, smp = S.samples, n = smp.length, dbl = S.mtype === "doubles";
+  const idx = t => Math.max(0, Math.min(n - 1, sampleAt(t) >= 0 ? sampleAt(t) : Math.round((t - smp[0].t) * SR)));
+  const moments = [];
+  T.forEach(t => { t.tac = { cross: 0, line: 0, mid: 0, run: [], open: 0, openHit: 0, miss: 0 }; });
+  for (const r of S.play.rallies) r.shots.forEach((s, m) => {
+    const H = T[s.k], hp = posAt(H, s.i); if (!hp) return;
+    const next = r.shots.slice(m + 1).find(q => T[q.k].side !== H.side);
+    if (!next && m === r.shots.length - 1) return;           // last shot: outcome unknown
+    const tD = next ? next.t : s.t + 1.2, j = idx(tD);
+    const opp = T.filter(t => t.side !== H.side), oppAt = opp.map(t => posAt(t, s.i)).filter(Boolean);
+    if (!oppAt.length) return;
+    // receiver: the one who hit next, else the opponent who moved most
+    let R = next ? T[next.k] : null;
+    if (!R) { let bm = -1; for (const t of opp) { const a = posAt(t, s.i), b = posAt(t, j); if (a && b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d > bm) { bm = d; R = t; } } } }
+    if (!R || !R.measurable) return;    // a tiny receiver's position jitters too much to read where the ball went
+    const ra = posAt(R, s.i), dest = posAt(R, j); if (!ra || !dest) return;
+    const run = Math.hypot(dest[0] - ra[0], dest[1] - ra[1]);
+    const c = CW / 2, hs = hp[0] - c, ds = dest[0] - c;
+    const dir = Math.abs(ds) < 0.8 ? "mid" : (Math.abs(hs) > 0.8 && Math.sign(hs) !== Math.sign(ds)) ? "cross" : (Math.abs(hs) > 0.8 ? "line" : "mid");
+    const st = H.tac; st[dir]++; st.run.push(run);
+    const depth = H.side === 0 ? hp[1] : CL - hp[1];
+    const side = x => (x - c) * xRight(H.side) > 0 ? "상대 코트 오른쪽" : "상대 코트 왼쪽";   // as the hitter sees it
+    const dirTxt = { cross: "크로스", line: "다운더라인", mid: "가운데" }[dir];
+    const kindTxt = KINDS[s.kind].name;
+    const base = { t: s.t, k: s.k, hp, opp: oppAt, dest, from: ra, dirTxt, kindTxt };
+    const gap = openGap(oppAt, dbl);
+    const defensive = depth < -1.5 || Math.abs(hs) > c - SGL + 0.4;
+    const oppNet = opp.map(t => posAt(t, s.i)).filter(Boolean).filter(p => (H.side === 0 ? CL - p[1] : p[1]) >= NET - SVC + 1.0);
+    const recDepth = R.side === 0 ? ra[1] : CL - ra[1];
+    let note = null;
+    if (gap) {
+      st.open++;
+      if (dir !== "mid" && Math.abs(dest[0] - gap.x) < gap.w / 2 + 0.3) { st.openHit++; note = { good: true, pri: 1 + run / 10, txt: `${side(gap.x)}이 비어 있었고 그쪽으로 보내 상대를 ${run.toFixed(1)}m 뛰게 했어요.`, gap }; }
+      else if (run < 1.5) { st.miss++; note = { good: false, pri: 3 + gap.w / 10, txt: `${side(gap.x)}에 ${gap.w.toFixed(1)}m 빈 곳이 있었는데 상대 정면으로 보냈어요. ${side(gap.x)}으로 보냈으면 좋았어요.`, gap }; }
+    }
+    if (!note && run >= 3.5) note = { good: true, pri: 0.9 + run / 10, txt: `상대를 ${run.toFixed(1)}m 뛰게 만든 공이었어요.` };
+    if (!note && defensive && dir === "line") note = { good: false, pri: 2.5, txt: `${depth < -1.5 ? "베이스라인 뒤로 깊게" : "코트 밖으로 넓게"} 밀린 상황에서 다운더라인으로 쳤어요. 이럴 땐 네트가 낮고 거리가 긴 크로스로 길게 보내면 돌아올 시간을 벌 수 있어요.` };
+    else if (!note && defensive && dir === "cross") note = { good: true, pri: 0.8, txt: `밀린 상황에서 크로스로 보내 돌아올 시간을 벌었어요.` };
+    if (!note && oppNet.length && run < 1.2 && recDepth >= NET - SVC + 1.0) note = { good: false, pri: 2.2, txt: `상대가 네트에 붙어 있을 때 정면으로 보냈어요. 옆으로 빠지는 패싱이나 머리 위로 넘기는 로브, 발밑에 떨어지는 낮은 공이 좋아요.` };
+    if (!note && dbl && oppNet.length === 1 && recDepth >= NET - SVC + 1.0 && run < 1.5) note = { good: false, pri: 2, txt: `복식에서 상대 전위(네트 쪽) 앞으로 보냈어요. 후위 쪽으로 크로스를 길게 치거나 두 사람 사이 가운데를 노려 보세요.` };
+    if (!note && depth >= 3.5 && !s.kind.startsWith("V")) {
+      const k2 = idx(s.t + 1.2), p2 = posAt(H, k2), d2 = p2 ? (H.side === 0 ? p2[1] : CL - p2[1]) : depth;
+      if (d2 - depth < 0.8 && d2 < NET - SVC + 1) note = { good: false, pri: 1.5, txt: `베이스라인 안쪽 ${depth.toFixed(1)}m의 짧은 공을 치고 다시 물러났어요. 짧은 공은 깊게 어프로치하고 네트로 나갈 기회예요.` };
+    }
+    if (note) moments.push({ ...base, ...note });
+  });
+  moments.sort((a, b) => b.pri - a.pri);
+  S.tac = moments.slice(0, 24).sort((a, b) => a.t - b.t);
+  S.tacSel = -1;
+}
+function renderTactics() {
+  const T = S.tracks, pct = (a, t) => t ? `${Math.round(a / t * 100)}%` : "–";
+  const rows = [
+    ["크로스 / 다운더라인 / 가운데", t => { const a = t.tac, s = a.cross + a.line + a.mid; return s ? `${pct(a.cross, s)} / ${pct(a.line, s)} / ${pct(a.mid, s)}<small>${s}번 추정</small>` : "–"; }],
+    ["상대를 뛰게 한 거리(평균)", t => t.tac.run.length ? `${f1(mean(t.tac.run))} m` : "–"],
+    ["빈 곳 공략", t => t.tac.open ? `${t.tac.openHit} / ${t.tac.open}번<small>빈 곳이 있던 때</small>` : "–"],
+    ["놓친 기회", t => t.tac.open || t.tac.miss ? `${t.tac.miss}번` : "–"],
+  ];
+  $("#tac-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}${who(t)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(([h, f]) => `<tr><td>${h}</td>${T.map(t => `<td class="n">${f(t)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  $("#tac-list").innerHTML = S.tac.length ? S.tac.map((m, n) => `<button type="button" class="titem" data-n="${n}" aria-pressed="false">
+      <span class="hd">${dot(T[m.k].color)}<b>${who(T[m.k])}</b><span class="num">${fmtTime(m.t - S.t0)}</span><span class="tag ${m.good ? "good" : "miss"}">${m.good ? "좋았어요" : "아쉬워요"}</span><span>${m.kindTxt} · ${m.dirTxt}</span></span>
+      <span>${m.txt}</span></button>`).join("")
+    : `<p class="note">짚어 볼 장면을 찾지 못했어요. 랠리가 더 긴 영상에서 잘 나옵니다.</p>`;
+  drawTacPlan();
+}
+$("#tac-list").addEventListener("click", e => {
+  const b = e.target.closest(".titem"); if (!b) return;
+  S.tacSel = +b.dataset.n;
+  $("#tac-list").querySelectorAll(".titem").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+  drawTacPlan();
+  const m = S.tac[S.tacSel];
+  S.stopAt = m.t + 2; video.currentTime = Math.max(0, m.t - 1.5); video.playbackRate = 1; video.play().catch(() => {});
+  $("#stage").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+function drawTacPlan() {
+  const cv = $("#tac-plan"), m = S.tac && S.tac[S.tacSel];
+  const r = drawPlan(cv, { under: (c, X) => {
+    if (!m || !m.gap) return;
+    const opp = S.tracks[m.k].side === 0 ? [NET, CL] : [0, NET];
+    const a = X.P([m.gap.a, opp[1]]), b = X.P([m.gap.b, opp[0]]);
+    c.fillStyle = "rgba(242,194,48,.35)"; c.fillRect(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+  } });
+  if (!r) return;
+  const { c, X, dpr } = r;
+  if (!m) { c.fillStyle = "rgba(255,255,255,.85)"; c.font = `500 ${11 * dpr}px "Noto Sans KR", sans-serif`; c.textAlign = "center"; c.fillText("장면을 고르세요", X.w / 2, X.h / 2 - 20 * dpr); c.textAlign = "start"; return; }
+  const H = S.tracks[m.k], hp = X.P(m.hp), dp = X.P(m.dest);
+  // estimated ball path
+  c.strokeStyle = "#fff"; c.lineWidth = 2 * dpr; c.setLineDash([5 * dpr, 4 * dpr]); c.beginPath(); c.moveTo(...hp); c.lineTo(...dp); c.stroke(); c.setLineDash([]);
+  const ang = Math.atan2(dp[1] - hp[1], dp[0] - hp[0]); c.fillStyle = "#fff"; c.beginPath();
+  c.moveTo(dp[0], dp[1]); c.lineTo(dp[0] - 9 * dpr * Math.cos(ang - 0.4), dp[1] - 9 * dpr * Math.sin(ang - 0.4)); c.lineTo(dp[0] - 9 * dpr * Math.cos(ang + 0.4), dp[1] - 9 * dpr * Math.sin(ang + 0.4)); c.closePath(); c.fill();
+  // receiver's run
+  const fp = X.P(m.from); c.strokeStyle = "rgba(255,255,255,.6)"; c.lineWidth = 1.5 * dpr; c.beginPath(); c.moveTo(...fp); c.lineTo(...dp); c.stroke();
+  const ring = (p, col) => { c.fillStyle = col; c.strokeStyle = "#fff"; c.lineWidth = 2 * dpr; c.beginPath(); c.arc(p[0], p[1], 6 * dpr, 0, 7); c.fill(); c.stroke(); };
+  for (const o of m.opp) ring(X.P(o), "rgba(20,30,40,.85)");
+  ring(hp, css(H.color));
 }
 
 function movementQuality() {
@@ -1139,7 +1349,7 @@ function movementQuality() {
 }
 
 const shapeSvg = (shape, color) => {
-  const p = { circle: `<circle cx="7" cy="7" r="5.5"/>`, square: `<rect x="2" y="2" width="10" height="10" rx="1.5"/>`, triangle: `<path d="M7 1.5 L12.8 12 H1.2 Z"/>`, diamond: `<path d="M7 1 L13 7 L7 13 L1 7 Z"/>`, star: `<path d="M7 .8 L8.8 5 L13.3 5.3 L9.8 8.2 L11 12.8 L7 10.3 L3 12.8 L4.2 8.2 L.7 5.3 L5.2 5 Z"/>` }[shape];
+  const p = { circle: `<circle cx="7" cy="7" r="5.5"/>`, square: `<rect x="2" y="2" width="10" height="10" rx="1.5"/>`, triangle: `<path d="M7 1.5 L12.8 12 H1.2 Z"/>`, tridown: `<path d="M7 12.5 L12.8 2 H1.2 Z"/>`, diamond: `<path d="M7 1 L13 7 L7 13 L1 7 Z"/>`, star: `<path d="M7 .8 L8.8 5 L13.3 5.3 L9.8 8.2 L11 12.8 L7 10.3 L3 12.8 L4.2 8.2 L.7 5.3 L5.2 5 Z"/>` }[shape];
   return `<svg viewBox="0 0 14 14" aria-hidden="true"><g fill="var(${color})" stroke="rgba(0,0,0,.55)" stroke-width="1">${p}</g></svg>`;
 };
 function drawMark(c, shape, x, y, r, fill) {
@@ -1147,6 +1357,7 @@ function drawMark(c, shape, x, y, r, fill) {
   if (shape === "circle") c.arc(x, y, r, 0, 7);
   else if (shape === "square") c.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7);
   else if (shape === "triangle") { c.moveTo(x, y - r * 1.1); c.lineTo(x + r, y + r * .8); c.lineTo(x - r, y + r * .8); c.closePath(); }
+  else if (shape === "tridown") { c.moveTo(x, y + r * 1.1); c.lineTo(x + r, y - r * .8); c.lineTo(x - r, y - r * .8); c.closePath(); }
   else if (shape === "diamond") { c.moveTo(x, y - r * 1.15); c.lineTo(x + r * 1.15, y); c.lineTo(x, y + r * 1.15); c.lineTo(x - r * 1.15, y); c.closePath(); }
   else for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .55 : r * 1.25; k ? c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
   c.fillStyle = fill; c.fill(); c.strokeStyle = "rgba(0,0,0,.6)"; c.lineWidth = Math.max(1, r / 4); c.stroke();
@@ -1158,14 +1369,14 @@ function renderHands() {
     if (!tr.measurable) return "";
     const h = S.hands[tr.name] || "auto";
     const b = (v, t) => `<button type="button" data-v="${v}" aria-pressed="${h === v}">${t}</button>`;
-    return `<div class="field"><span class="lab" id="hand-l${k}">선수 ${tr.name} 라켓 손</span><div class="seg" role="group" aria-labelledby="hand-l${k}" data-name="${tr.name}">${b("auto", `자동(${tr.autoHand === "L" ? "왼손" : "오른손"})`)}${b("R", "오른손")}${b("L", "왼손")}</div></div>`;
+    return `<div class="field"><span class="lab" id="hand-l${k}">${who(tr)} 라켓 손</span><div class="seg" role="group" aria-labelledby="hand-l${k}" data-name="${tr.name}">${b("auto", `자동(${tr.autoHand === "L" ? "왼손" : "오른손"})`)}${b("R", "오른손")}${b("L", "왼손")}</div></div>`;
   }).join("");
 }
 $("#hands").addEventListener("click", e => {
   const b = e.target.closest("button"), g = e.target.closest(".seg"); if (!b || !g) return;
-  S.hands[g.dataset.name] = b.dataset.v; analyzePlay();
+  S.hands[g.dataset.name] = b.dataset.v; analyzePlay(); queueHistoryUpdate();
 });
-$("#thr").addEventListener("input", e => { S.thr = +e.target.value; $("#thr-v").textContent = `기준 ${S.thr.toFixed(1)}`; if (S.play) analyzePlay(); });
+$("#thr").addEventListener("input", e => { S.thr = +e.target.value; $("#thr-v").textContent = `기준 ${S.thr.toFixed(1)}`; if (S.play) { analyzePlay(); queueHistoryUpdate(); } });
 
 function renderShotTable() {
   const T = S.tracks, sh = S.play.shots;
@@ -1177,13 +1388,13 @@ function renderShotTable() {
     ["평균 타점 위치", k => depthTxt(mean(of(k).map(s => s.depth)))],
     ["베이스라인 안에서 친 비율", k => { const a = of(k).filter(s => Number.isFinite(s.depth)); return a.length ? `${Math.round(a.filter(s => s.depth >= 0).length / a.length * 100)}%` : "–"; }],
   ];
-  $("#shot-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}선수 ${t.name}</th>`).join("")}</tr></thead>
+  $("#shot-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}${who(t)}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(([h, f]) => `<tr><td>${h}</td>${T.map((t, k) => `<td class="n">${f(k)}</td>`).join("")}</tr>`).join("")}</tbody>`;
   $("#skey").innerHTML = KORDER.map(K => `<span>${shapeSvg(KINDS[K].shape, KINDS[K].color)}${KINDS[K].name}</span>`).join("");
 }
 function renderShotMaps() {
   const box = $("#shotmaps");
-  box.innerHTML = S.tracks.map((t, k) => `<div class="heat"><canvas id="sm-${k}" aria-label="선수 ${t.name} 타점 지도" style="cursor:pointer"></canvas><b>${dot(t.color)}선수 ${t.name}</b></div>`).join("");
+  box.innerHTML = S.tracks.map((t, k) => `<div class="heat"><canvas id="sm-${k}" aria-label="${who(t)} 타점 지도" style="cursor:pointer"></canvas><b>${dot(t.color)}${who(t)}</b></div>`).join("");
   requestAnimationFrame(() => S.tracks.forEach((t, k) => drawShotMap($(`#sm-${k}`), k)));
   S.tracks.forEach((t, k) => $(`#sm-${k}`).addEventListener("click", e => {
     const cv = e.currentTarget, r = cv.getBoundingClientRect(), dpr = cv.width / r.width;
@@ -1214,7 +1425,7 @@ function renderRallies() {
   $("#rally-dist").hidden = !R.length;
   $("#rally-dist").innerHTML = `<span class="note">랠리 길이 분포</span>` + buckets.map(([l, c]) => `<div class="dr"><span>${l}</span><i style="width:${c / mxb * 100}%"></i><span>${c}</span></div>`).join("");
   $("#rally-list").innerHTML = R.map((r, n) => `<div class="ritem"><button class="chip" type="button" data-r="${n}" aria-label="랠리 ${r.n} 재생">▶ ${r.n}</button>
-    <div class="seq">${r.shots.map(s => `<i style="border-color:var(${S.tracks[s.k].color})">${S.tracks[s.k].name} ${KINDS[s.kind].name}</i>`).join("")}</div>
+    <div class="seq">${r.shots.map(s => `<i style="border-color:var(${S.tracks[s.k].color})">${esc(short(S.tracks[s.k]))} ${KINDS[s.kind].name}</i>`).join("")}</div>
     <small>${fmtTime(r.start - S.t0)} · ${r.shots.length}샷</small></div>`).join("");
 }
 $("#rally-list").addEventListener("click", e => {
@@ -1232,9 +1443,137 @@ function renderMove() {
     ["스플릿 스텝", t => !t.mq.canSplit ? `–<small>선수가 작게 보여 재지 않음</small>` : t.mq.splitN ? `${t.mq.split} / ${t.mq.splitN}번<small>${t.mq.split ? `평균 상대 타구 ${Math.abs(mean(t.mq.splitT)).toFixed(2)}초 ${mean(t.mq.splitT) < 0 ? "전" : "후"}` : "보이지 않음"}</small>` : "–"],
     ["체력 추이(랠리 최고 속도)", t => t.mq.fatigue ? `${f1(t.mq.fatigue[0])} → ${f1(t.mq.fatigue[1])} m/s<small>${t.mq.fatigue[1] >= t.mq.fatigue[0] ? "+" : ""}${Math.round((t.mq.fatigue[1] / t.mq.fatigue[0] - 1) * 100)}%</small>` : `–<small>랠리 6번 이상 필요</small>`],
   ];
-  $("#move-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}선수 ${t.name}</th>`).join("")}</tr></thead>
+  $("#move-tbl").innerHTML = `<thead><tr><th></th>${T.map(t => `<th>${dot(t.color)}${who(t)}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(([h, f]) => `<tr><td>${h}</td>${T.map(t => `<td class="n">${f(t)}</td>`).join("")}</tr>`).join("")}</tbody>`;
 }
+
+// ---------- history: results are kept in IndexedDB (the video is not) ----------
+const DB = { name: "tennis-analysis", ver: 1 };
+const INDEX_KEY = "tennis_analysis_index_v1";   // small summaries the tennis-match-tracker app reads
+function idb() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB.name, DB.ver);
+    r.onupgradeneeded = () => { for (const n of ["matches", "swings"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: "id" }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function dbOp(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    const tx = db.transaction("matches", mode), req = fn(tx.objectStore("matches"));
+    tx.oncomplete = () => { db.close(); res(req && req.result); }; tx.onerror = () => { db.close(); rej(tx.error); };
+  });
+}
+function packSamples(samples) {
+  const n = samples.length, P = samples.reduce((a, s) => a + Math.min(255, s.people.length), 0);
+  const d = { t: new Float64Array(n), cnt: new Uint8Array(n), kp: new Int16Array(P * NJ * 2), foot: new Float32Array(P * 2), court: new Float32Array(P * 2), vis: new Uint8Array(P) };
+  let q = 0;
+  samples.forEach((s, i) => {
+    d.t[i] = s.t; d.cnt[i] = Math.min(255, s.people.length);
+    for (const p of s.people.slice(0, 255)) {
+      for (let j = 0; j < NJ * 2; j++) d.kp[q * NJ * 2 + j] = Math.max(-32768, Math.min(32767, Math.round(p.kp[j] * 2)));
+      d.foot.set(p.foot, q * 2); d.court.set(p.court, q * 2); d.vis[q] = Math.round(Math.max(0, Math.min(1, p.vis)) * 250); q++;
+    }
+  });
+  return d;
+}
+function unpackSamples(d) {
+  const out = []; let q = 0;
+  for (let i = 0; i < d.t.length; i++) {
+    const people = [];
+    for (let m = 0; m < d.cnt[i]; m++, q++) {
+      const kp = new Float32Array(NJ * 2); for (let j = 0; j < NJ * 2; j++) kp[j] = d.kp[q * NJ * 2 + j] / 2;
+      people.push({ kp, foot: [d.foot[q * 2], d.foot[q * 2 + 1]], court: [d.court[q * 2], d.court[q * 2 + 1]], vis: d.vis[q] / 250 });
+    }
+    out.push({ t: d.t[i], people });
+  }
+  return out;
+}
+function summaryOf() {
+  const kinds = k => { const o = {}; for (const K of KORDER) o[K] = S.play.shots.filter(s => s.k === k && s.kind === K).length; return o; };
+  return {
+    span: (S.t1 || S.samples[S.samples.length - 1].t) - S.t0, mtype: S.mtype,
+    rallies: S.play.rallies.length, longest: Math.max(0, ...S.play.rallies.map(r => r.shots.length)),
+    players: S.tracks.map((t, k) => ({ key: t.name, name: S.labels[t.name] || "", dist: Math.round(t.stats.dist), top: +t.stats.top.toFixed(1),
+      shots: t.measurable ? S.play.shots.filter(s => s.k === k).length : null, kinds: t.measurable ? kinds(k) : null,
+      react: t.mq && t.mq.react.length ? +median(t.mq.react).toFixed(2) : null })),
+  };
+}
+const cfgOf = () => ({ pts: S.pts, k: S.k, lc: S.lc, cmode: S.cmode, lines: S.lines, mtype: S.mtype, t0: S.t0, t1: S.t1, thr: S.thr, hands: S.hands, labels: S.labels });
+function writeIndex(rec, remove) {
+  try {
+    const list = JSON.parse(localStorage.getItem(INDEX_KEY) || "[]").filter(e => e.id !== rec.id);
+    if (!remove) list.unshift({ id: rec.id, kind: "match", savedAt: rec.savedAt, file: rec.file.name, matchRef: rec.matchRef, ...rec.summary });
+    localStorage.setItem(INDEX_KEY, JSON.stringify(list.slice(0, 300)));
+  } catch (e) { console.warn(e); }
+}
+async function saveHistory() {
+  if (!S.samples || !S.play) return;
+  const rec = {
+    id: S.recId || `m${Date.now().toString(36)}`, savedAt: S.recSavedAt || Date.now(), matchRef: S.matchRef,
+    file: S.file ? { name: S.file.name, size: S.file.size } : (S.recFile || { name: "", size: 0 }),
+    W: S.W, Hh: S.Hh, duration: S.duration, delegate: S.delegate || "", cfg: cfgOf(), summary: summaryOf(),
+    data: S.packed || (S.packed = packSamples(S.samples)),
+  };
+  S.recId = rec.id; S.recSavedAt = rec.savedAt; S.recFile = rec.file;
+  await dbOp("readwrite", st => st.put(rec));
+  writeIndex(rec);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  renderHistory();
+}
+let histT;
+function queueHistoryUpdate() { if (!S.recId) return; clearTimeout(histT); histT = setTimeout(() => saveHistory().catch(e => console.warn(e)), 800); }
+const fmtDate = ms => { const d = new Date(ms); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+async function renderHistory() {
+  let list = [];
+  try { list = await dbOp("readonly", st => st.getAll()); } catch (e) { console.warn("history unavailable", e); }
+  list.sort((a, b) => b.savedAt - a.savedAt);
+  $("#hist").hidden = !list.length;
+  $("#hlist").innerHTML = list.map(r => {
+    const names = r.summary.players.map(p => p.name || p.key).join(", ");
+    return `<div class="hitem"><b>${esc(fmtDate(r.savedAt))} · ${r.summary.mtype === "doubles" ? "복식" : "단식"} ${fmtTime(r.summary.span)}</b>
+      <small>${esc(names)} · 랠리 ${r.summary.rallies}번${r.file.name ? ` · ${esc(r.file.name)}` : ""}</small>
+      <div class="row"><button class="chip" type="button" data-load="${esc(r.id)}">불러오기</button><button class="chip" type="button" data-del="${esc(r.id)}">삭제</button></div></div>`;
+  }).join("");
+}
+$("#hlist").addEventListener("click", async e => {
+  const l = e.target.closest("[data-load]"), d = e.target.closest("[data-del]");
+  if (l) loadHistory(l.dataset.load).catch(err => showError(`기록을 불러오지 못했어요. (${err.message || err})`));
+  if (d && confirm("이 분석 기록을 지울까요?")) {
+    const id = d.dataset.del; await dbOp("readwrite", st => st.delete(id)); writeIndex({ id }, true);
+    if (S.recId === id) S.recId = null;
+    renderHistory();
+  }
+});
+async function loadHistory(id) {
+  if (S.busy) return;
+  const r = await dbOp("readonly", st => st.get(id));
+  if (!r) { showError("기록을 찾지 못했어요."); return; }
+  showError("");
+  const c = r.cfg;
+  Object.assign(S, { W: r.W, Hh: r.Hh, duration: r.duration, pts: c.pts, k: c.k, lc: c.lc, cmode: c.cmode, lines: c.lines, mtype: c.mtype, t0: c.t0, t1: c.t1, thr: c.thr, hands: c.hands || {}, labels: c.labels || {}, matchRef: r.matchRef || "", recId: r.id, recSavedAt: r.savedAt, recFile: r.file, delegate: r.delegate, file: null, packed: r.data });
+  fitH();
+  if (!S.H) { showError("저장된 코트 맞추기 정보가 올바르지 않아요."); return; }
+  S.samples = unpackSamples(r.data);
+  S.tracks = buildTracks(S.samples, S.mtype);
+  if (video.getAttribute("src")) { URL.revokeObjectURL(video.src); video.removeAttribute("src"); video.load(); }
+  S.noVideo = true; $("#relink").hidden = false;
+  $("#calib-sec").hidden = true; $("#progress").hidden = true;
+  $("#mtype").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.mtype ? "true" : "false"));
+  renderNames();
+  layoutStage();
+  showResults(r.delegate, (c.t1 || S.samples[S.samples.length - 1].t) - c.t0);
+}
+$("#relink-file").addEventListener("change", async e => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  if (S.recFile && S.recFile.size && f.size !== S.recFile.size && !confirm("저장할 때와 다른 영상 같아요. 그래도 연결할까요?")) return;
+  video.src = URL.createObjectURL(f);
+  try { await once(video, "loadedmetadata"); } catch { showError("이 브라우저에서 영상을 열 수 없습니다."); return; }
+  if (video.videoWidth !== S.W || video.videoHeight !== S.Hh) showError("영상 크기가 저장할 때와 달라요. 겹쳐 보기 위치가 맞지 않을 수 있어요.");
+  S.noVideo = false; S.file = f; $("#relink").hidden = true;
+  await seek(S.t0); lastIdx = -2; renderAt(S.t0);
+});
+renderHistory().then(() => { const id = Q.get("load"); if (id) loadHistory(id).catch(e => showError(String(e.message || e))); });
 
 // ---------- results ----------
 function layoutStage() {
@@ -1245,7 +1584,7 @@ function layoutStage() {
 }
 function showResults(delegate, span) {
   $("#res-sec").hidden = false; $("#stats-sec").hidden = false;
-  const seen = S.tracks.map(t => `${t.name} ${Math.round(t.stats.seen * 100)}%`).join(", ");
+  const seen = S.tracks.map(t => `${short(t)} ${Math.round(t.stats.seen * 100)}%`).join(", ");
   $("#res-sub").textContent = `${fmtTime(span)} 구간 분석 · 선수 인식률 ${seen} · ${delegate === "GPU" ? "GPU 가속" : "CPU 처리"}. 선수 A는 ①② 베이스라인 쪽, B는 반대쪽 선수입니다.`;
   setProgress("분석 완료", 1, `${S.samples.length}개 장면`);
   renderStats(); renderHeats(); renderLegend();
@@ -1270,12 +1609,12 @@ function renderStats() {
     ["구역별 시간", t => zoneBar(t.stats.zone)],
     ["화면에서 찾은 비율", t => `${Math.round(t.stats.seen * 100)}%`],
   ];
-  $("#stats").innerHTML = `<thead><tr><th></th>${T.map(t => `<th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(${t.color});margin-right:6px"></span>선수 ${t.name}</th>`).join("")}</tr></thead>
+  $("#stats").innerHTML = `<thead><tr><th></th>${T.map(t => `<th><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(${t.color});margin-right:6px"></span>${who(t)}</th>`).join("")}</tr></thead>
     <tbody>${rows.map(([k, f]) => `<tr><td>${k}</td>${T.map(t => `<td class="n">${f(t)}</td>`).join("")}</tr>`).join("")}</tbody>`;
 }
 function renderLegend() {
-  $("#speed-legend").innerHTML = `<span>세로축 m/s</span>` + S.tracks.map(t => `<span><i style="background:var(${t.color})"></i>선수 ${t.name}</span>`).join("");
-  $("#liveboard").innerHTML = S.tracks.map((t, k) => `<div class="pcard"><span class="sw" style="background:var(${t.color})"></span><b>선수 ${t.name}</b><span class="v" id="lv-${k}">–</span><small id="lz-${k}">–</small></div>`).join("");
+  $("#speed-legend").innerHTML = `<span>세로축 m/s</span>` + S.tracks.map(t => `<span><i style="background:var(${t.color})"></i>${who(t)}</span>`).join("");
+  $("#liveboard").innerHTML = S.tracks.map((t, k) => `<div class="pcard"><span class="sw" style="background:var(${t.color})"></span><b>${who(t)}</b><span class="v" id="lv-${k}">–</span><small id="lz-${k}">–</small></div>`).join("");
 }
 
 // top-down court drawing (court is drawn vertically, side A at the bottom)
@@ -1300,7 +1639,7 @@ function drawPlan(cv, extra) {
 }
 function renderHeats() {
   const box = $("#heats");
-  box.innerHTML = S.tracks.map((t, k) => `<div class="heat"><canvas id="hm-${k}" aria-label="선수 ${t.name} 히트맵"></canvas><b><span style="width:10px;height:10px;border-radius:50%;background:var(${t.color})"></span>선수 ${t.name}</b></div>`).join("");
+  box.innerHTML = S.tracks.map((t, k) => `<div class="heat"><canvas id="hm-${k}" aria-label="${who(t)} 히트맵"></canvas><b><span style="width:10px;height:10px;border-radius:50%;background:var(${t.color})"></span>${who(t)}</b></div>`).join("");
   requestAnimationFrame(() => S.tracks.forEach((t, k) => drawHeat($(`#hm-${k}`), t)));
 }
 function drawHeat(cv, t) {
@@ -1371,7 +1710,7 @@ function renderAt(t) {
     }
     const p = i >= 0 ? tr.raw[i] : null;
     const hit = i >= 0 && S.play ? S.play.shots.find(s => s.k === k && S.samples[i].t >= s.t - 0.1 && S.samples[i].t <= s.t + 0.8) : null;
-    if (p) drawPerson(octx, p, col, hit ? `${tr.name} · ${KINDS[hit.kind].name}` : tr.name);
+    if (p) drawPerson(octx, p, col, hit ? `${short(tr)} · ${KINDS[hit.kind].name}` : short(tr));
     const v = i >= 0 ? tr.speed[i] : NaN;
     const lv = $(`#lv-${k}`); if (lv) lv.textContent = Number.isFinite(v) ? `${v.toFixed(1)} m/s` : "–";
     const lz = $(`#lz-${k}`);
@@ -1395,7 +1734,7 @@ function drawLivePlan(i) {
     if (Number.isFinite(tr.x[i])) {
       const p = X.P([tr.x[i], tr.y[i]]);
       c.fillStyle = col; c.strokeStyle = "#fff"; c.lineWidth = 2 * dpr; c.beginPath(); c.arc(p[0], p[1], 6 * dpr, 0, 7); c.fill(); c.stroke();
-      c.fillStyle = "#fff"; c.font = `700 ${10 * dpr}px "Noto Sans KR", sans-serif`; c.textAlign = "center"; c.fillText(tr.name, p[0], p[1] - 9 * dpr); c.textAlign = "start";
+      c.fillStyle = "#fff"; c.font = `700 ${10 * dpr}px "Noto Sans KR", sans-serif`; c.textAlign = "center"; c.fillText(short(tr).slice(0, 4), p[0], p[1] - 9 * dpr); c.textAlign = "start";
     }
   });
 }
@@ -1437,7 +1776,7 @@ function loop() {
 }
 video.addEventListener("pause", () => { S.stopAt = null; });   // a manual pause ends the rally replay
 requestAnimationFrame(loop);
-const redraw = () => { lastIdx = -2; if (S.tracks.length && !$("#stats-sec").hidden) { S.tracks.forEach((t, k) => { const cv = $(`#hm-${k}`); if (cv) { cv.width = 0; drawHeat(cv, t); } const sm = $(`#sm-${k}`); if (sm && S.play) { sm.width = 0; drawShotMap(sm, k); } }); $("#plan").width = 0; $("#speed").width = 0; renderAt(video.currentTime); } };
+const redraw = () => { lastIdx = -2; if (S.tracks.length && !$("#stats-sec").hidden) { S.tracks.forEach((t, k) => { const cv = $(`#hm-${k}`); if (cv) { cv.width = 0; drawHeat(cv, t); } const sm = $(`#sm-${k}`); if (sm && S.play) { sm.width = 0; drawShotMap(sm, k); } }); $("#plan").width = 0; $("#speed").width = 0; if (S.tac) { $("#tac-plan").width = 0; drawTacPlan(); } renderAt(video.currentTime); } };
 addEventListener("resize", redraw);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
 new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
