@@ -393,9 +393,11 @@ function fromBase64(bytes) {
   return out;
 }
 
+// Loads a CPU landmarker (always) and a GPU one (when the device allows).
+// The GPU result is trusted only after it matches the CPU on the first frames with a person.
 async function loadEngine(q) {
-  if (S.landmarker && S.landmarkerQ === q) return S.landmarker;
-  if (S.landmarker) { S.landmarker.close(); S.landmarker = null; }
+  if (S.engine && S.engine.q === q) { if (S.gpuBad && S.engine.gpu) { S.engine.gpu.close(); S.engine.gpu = null; } return S.engine; }
+  if (S.engine) { S.engine.cpu.close(); S.engine.gpu?.close(); S.engine = null; }
   setProgress("분석 엔진 불러오는 중", 0.02);
   if (!S.vision) S.vision = await import(`${VISION_BASE}/vision_bundle.mjs`);
   if (!S.wasmBlobUrl) {
@@ -408,19 +410,29 @@ async function loadEngine(q) {
     { wasmLoaderPath: `${VISION_BASE}/wasm/vision_wasm_internal.js`, wasmBinaryPath: S.wasmBlobUrl },
     { wasmLoaderPath: `${VISION_BASE}/wasm/vision_wasm_internal.js`, wasmBinaryPath: WASM_URL },
   ];
-  let lastErr;
-  for (const fs of filesets) for (const delegate of ["CPU"]) {
-    try {
-      const lm = await S.vision.PoseLandmarker.createFromOptions(fs, {
-        baseOptions: { modelAssetBuffer: model.slice(), delegate },
-        runningMode: "VIDEO", numPoses: 1,
-        minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-      });
-      S.landmarker = lm; S.landmarkerQ = q; S.delegate = delegate;
-      return lm;
-    } catch (e) { lastErr = e; console.warn("landmarker init failed", delegate, e); }
+  const opts = delegate => ({
+    baseOptions: { modelAssetBuffer: model.slice(), delegate },
+    runningMode: "VIDEO", numPoses: 1,
+    minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+  });
+  let cpu = null, fileset = null, lastErr;
+  for (const fs of filesets) {
+    try { cpu = await S.vision.PoseLandmarker.createFromOptions(fs, opts("CPU")); fileset = fs; break; }
+    catch (e) { lastErr = e; console.warn("CPU landmarker init failed", e); }
   }
-  throw lastErr || new Error("엔진을 시작하지 못했습니다");
+  if (!cpu) throw lastErr || new Error("엔진을 시작하지 못했습니다");
+  let gpu = null;
+  if (!S.gpuBad) {
+    try { gpu = await S.vision.PoseLandmarker.createFromOptions(fileset, opts("GPU")); }
+    catch (e) { console.warn("GPU landmarker unavailable", e); }
+  }
+  S.engine = { q, cpu, gpu };
+  return S.engine;
+}
+function poseDist(a, b) {
+  let s = 0, n = 0;
+  for (let j = 11; j <= 28; j++) { s += Math.hypot(a[j].x - b[j].x, a[j].y - b[j].y); n++; }
+  return s / n;
 }
 
 // ---------- video ----------
@@ -456,17 +468,47 @@ const seek = t => new Promise(res => {
 });
 
 // ---------- pose extraction (plays the video slowly and reads each shown frame) ----------
-async function extract(lm, info) {
+async function extract(engine, info) {
   const { W, H } = info;
   const end = Math.min(info.duration || MAX_SEC, MAX_SEC);
   const rec = S.rec = { t: [], img: [], world: [] };
   let lastTs = -1, count = 0, detT = 0, dropCheck = { frames: 0, presented: null };
+  let mode = engine.gpu ? "verify" : "cpu";
+  const V = { n: 0, cpuHits: 0, agree: 0, tc: 0, tg: 0 };
+  S.delegate = "CPU";
+  const timed = (lm, ts) => { const t0 = performance.now(); const r = lm.detectForVideo(video, ts); return [r, performance.now() - t0]; };
+  const detect = ts => {
+    if (mode === "verify") {
+      const [rc, tc] = timed(engine.cpu, ts);
+      let rg = null, tg = 0;
+      try { [rg, tg] = timed(engine.gpu, ts); } catch (e) { console.warn("GPU detect failed", e); S.gpuBad = true; mode = "cpu"; return rc; }
+      V.n++; V.tc += tc; V.tg += tg;
+      if (rc.landmarks && rc.landmarks.length) {
+        V.cpuHits++;
+        if (rg && rg.landmarks && rg.landmarks.length && poseDist(rc.landmarks[0], rg.landmarks[0]) < 0.04) V.agree++;
+      }
+      if (V.cpuHits >= 10 || V.n >= 600) {
+        const matches = V.cpuHits >= 10 && V.agree / V.cpuHits >= 0.8;
+        if (V.cpuHits >= 10 && !matches) S.gpuBad = true;
+        mode = matches && V.tg < V.tc * 0.85 ? "gpu" : "cpu";
+        S.delegate = mode === "gpu" ? "GPU" : "CPU";
+        console.info("GPU check", { ...V, mode });
+      }
+      return rc;
+    }
+    if (mode === "gpu") {
+      try { return engine.gpu.detectForVideo(video, ts); }
+      catch (e) { console.warn("GPU detect failed, switching to CPU", e); S.gpuBad = true; mode = "cpu"; S.delegate = "CPU"; }
+    }
+    return engine.cpu.detectForVideo(video, ts);
+  };
+  const modeTxt = () => mode === "verify" ? "GPU 확인 중" : mode === "gpu" ? "GPU 가속" : "CPU";
   const record = (mediaTime) => {
     const ts = Math.round(mediaTime * 1000);
     if (ts <= lastTs) return;
     lastTs = ts;
     const t0 = performance.now();
-    const r = lm.detectForVideo(video, ts);
+    const r = detect(ts);
     detT = detT * 0.9 + (performance.now() - t0) * 0.1;
     count++;
     if (r.landmarks && r.landmarks.length) {
@@ -500,7 +542,7 @@ async function extract(lm, info) {
           else if (dropCheck.frames % 30 === 0 && rate < 1) { rate = Math.min(1, rate * 1.15); video.playbackRate = rate; }
         }
         dropCheck.presented = meta.presentedFrames;
-        setProgress("자세 추적 중", meta.mediaTime / end, `${meta.mediaTime.toFixed(1)} / ${end.toFixed(1)}초 · ${rate.toFixed(2)}배속`);
+        setProgress("자세 추적 중", meta.mediaTime / end, `${meta.mediaTime.toFixed(1)} / ${end.toFixed(1)}초 · ${rate.toFixed(2)}배속 · ${modeTxt()}`);
         if (meta.mediaTime >= end - 0.02) return finish();
         video.requestVideoFrameCallback(cb);
       };
@@ -1115,8 +1157,8 @@ $("#go").addEventListener("click", async () => {
     const info = await openVideo(S.file);
     $("#player-sec").hidden = false;
     S.D = null; S.M = null; S.swings = [];
-    const lm = await loadEngine(S.quality);
-    const raw = await extract(lm, info);
+    const engine = await loadEngine(S.quality);
+    const raw = await extract(engine, info);
     setProgress("수치 계산 중", 1);
     S.D = buildData(raw);
     const detRate = S.D.det.reduce((a, b) => a + b, 0) / S.D.N;
@@ -1128,6 +1170,7 @@ $("#go").addEventListener("click", async () => {
     $("#charts-sec").hidden = false; $("#tune").hidden = false;
     const msg = [`${S.D.fps}fps 기준`, `사람 인식 ${Math.round(detRate * 100)}%`, `스윙 ${S.swings.length}회`];
     if (raw.truncated) msg.push(`앞 ${MAX_SEC}초만 분석`);
+    msg.push(S.delegate === "GPU" ? "GPU 가속" : "CPU 처리");
     setProgress("분석 완료", 1, msg.join(" · "));
     lastDrawn = -1;
     await renderCards();
